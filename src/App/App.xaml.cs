@@ -23,10 +23,12 @@ public partial class App : Application
         _store = new SettingsStore(Paths.Settings);
         if (e.Args.Contains("--restore")) { Coordinator.RestoreFromDisk(_store); Shutdown(); return; }
 
-        _mutex = new Mutex(true, @"Local\EntityCorporation.VerticalTaskbar", out var first);
+        var smoke = e.Args.Contains("--smoke") || e.Args.Contains("--smoke-ui");
+        // A smoke run saves its test settings, so it needs its own data folder; it may then run beside the real app.
+        if (smoke && Environment.GetEnvironmentVariable("EVT_DATA") is not { Length: > 0 }) { Shutdown(2); return; }
+        _mutex = new Mutex(true, @"Local\EntityCorporation.VerticalTaskbar" + (smoke ? ".Smoke" : ""), out var first);
         if (!first) { Native.PostMessage(0xFFFF, _showMsg, 0, 0); Shutdown(); return; }
 
-        var smoke = e.Args.Contains("--smoke") || e.Args.Contains("--smoke-ui");
         ThemeMode = ThemeMode.System;
         var state = RunState.Load();
         var settings = _store.Load();

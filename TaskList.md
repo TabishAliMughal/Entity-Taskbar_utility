@@ -286,6 +286,7 @@ Status: [x] done, [ ] pending. This is the only task record (never put tasks or 
 - **Depends on:** 22, 31
 - **Scope:** measure idle CPU and working set with 3 bars and the registry watcher; fix leaks, timers, per-frame work.
 - **Done when:** idle CPU under 0.5% and working set under 80 MB with 3 bars, results in `docs/perf.md`.
+- **Update (2026-12-28):** still not met: the installed 26.12.24, tray only (no custom bar), used 119 MB working set, 107 MB private, after about 6 hours.
 - **Reconciled (2026-12-14):** Open: idle CPU and working set not measured.
 - **Update (2026-12-24):** `docs/perf.md`: CPU 0.23% of one core (met), working set 134 MB (over 80 MB), two bars only. Open: memory budget, three-bar run.
 
@@ -348,6 +349,8 @@ Status: [x] done, [ ] pending. This is the only task record (never put tasks or 
 - **Agent:** backend-dotnet
 - **Done when:** a refused setting shows a message instead of crashing (also after upgrading from the broken state), the installer runs without the error, and the user confirms both on their PC.
 - **Status (2026-12-24):** Fixed and built (`artifacts/out/EntityVerticalTaskbar-26.12.24-x64-setup.exe`). Causes: Windows denies writes to `TaskbarDa` (unhandled `UnauthorizedAccessException`, choice saved by the crash handler); `UninstallSilent` called from an `[UninstallDelete]` Check, which runs during Setup. 55 tests pass; app and installer script verified on this PC with scratch data and a test AppId. Open: user's on-PC check, interactive uninstall prompt, ARM64 build.
+- **Update (2026-12-28):** 26.12.24 is installed and running on the owner's PC; the event log has no crash since the 26.12.23 ones of 2026-12-24. Open: the owner's confirmation.
+- **Update (2026-12-28, 26.12.28):** the owner's PC now also runs Rusty Files, which draws its own taskbar and registers a second `Shell_TrayWnd` ahead of Explorer's. The app now touches only Explorer's taskbar windows. The installed app had no custom bar enabled, so only the Rusty Files taskbar was on screen. Open: on-PC check with a custom bar.
 - **Update (2026-12-24):** ARM64 setup and both portable zips built, `SHA256SUMS.txt` regenerated; 55 tests pass; x64 portable zip `--smoke` passed. ARM64 not run (no ARM hardware).
 
 ### 48. [x] Hidden native bar keeps its reserved strip on the primary monitor
@@ -355,3 +358,8 @@ Status: [x] done, [ ] pending. This is the only task record (never put tasks or 
 - **Found (2026-12-24, build 26300, native bar on the left):** with a custom bar on the primary at any edge, `ABM_SETSTATE` auto-hide plus hiding the window leaves the native 48 px reserved.
 - **Done when:** the primary work area loses only the custom bar's thickness, and it is restored on exit, kill plus `--restore`.
 - **Result (2026-12-24):** Fixed: Windows ignores auto-hide unless its bar is at the bottom, so the app borrows `TaskbarLocation` (and `MMTaskbarEnabled` for a second monitor) and returns both on pause, exit and `--restore`. Verified on two monitors, all four edges, clean session end and kill plus `--restore`; 59 tests pass.
+
+### 49. [ ] Freezes on hung windows and intermittent smoke-run hangs (26.12.28)
+- **Agent:** backend-dotnet
+- **Done when:** calls into other apps' windows cannot block the bar, and repeated `--smoke` runs all exit by themselves.
+- **Status (2026-12-28):** Icon requests time out, window show/move calls are asynchronous, `--smoke` requires `EVT_DATA` and can run beside the installed app. Smoke results: see `docs/smoke-result.md`.

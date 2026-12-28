@@ -153,13 +153,8 @@ public static class NativeBars
 /// <summary>Per-monitor dark tint on the native bars, re-applied by the coordinator on every relevant event.</summary>
 public static class NativeTint
 {
-    public static IEnumerable<nint> TrayWindows()
-    {
-        var main = Native.FindWindow("Shell_TrayWnd", null);
-        if (main != 0) yield return main;
-        nint sec = 0;
-        while ((sec = Native.FindWindowEx(0, sec, "Shell_SecondaryTrayWnd", null)) != 0) yield return sec;
-    }
+    public static IEnumerable<nint> TrayWindows() =>
+        Native.ExplorerWindows("Shell_TrayWnd").Concat(Native.ExplorerWindows("Shell_SecondaryTrayWnd"));
 
     public static void Apply(IEnumerable<MonitorInfo> monitors, AppSettings s)
     {

@@ -98,7 +98,7 @@ public sealed class Coordinator : IDisposable
 
         var customNeeded = CurrentPlan.Monitors.Any(p => p.Kind == BarKind.Custom && !Monitors.First(m => m.Id == p.Id).Primary);
         // Explorer can still show a second taskbar with "all displays" off, and drops it on the next layout change.
-        if (!_state.NativeHidden && Engine.Read(Multi) == 0 && Native.FindWindow("Shell_SecondaryTrayWnd", null) != 0)
+        if (!_state.NativeHidden && Engine.Read(Multi) == 0 && Native.ExplorerWindows("Shell_SecondaryTrayWnd").Any())
         { _state.SecondaryShownWhileOff = true; _state.Save(); }
         if (SmokeMonitor is null && NativeSupported && customNeeded && Monitors.Count > 1) Engine.Borrow(Multi, 0, _state.Save);
         else Engine.Return(Multi, _state.Save);
@@ -180,7 +180,7 @@ public sealed class Coordinator : IDisposable
         Native.SHAppBarMessage(Native.ABM_SETSTATE, ref abd);
     }
 
-    static APPBARDATA TrayData() => new() { cbSize = Marshal.SizeOf<APPBARDATA>(), hWnd = Native.FindWindow("Shell_TrayWnd", null) };
+    static APPBARDATA TrayData() => new() { cbSize = Marshal.SizeOf<APPBARDATA>(), hWnd = Native.ExplorerWindows("Shell_TrayWnd").FirstOrDefault() };
 
     static void RestoreAutoHide(RunState st)
     {
@@ -219,13 +219,13 @@ public sealed class Coordinator : IDisposable
         }
         if (!st.SecondaryShownWhileOff) return;
         Thread.Sleep(1500); // let Explorer finish the layout change before looking
-        if (engine.Read(Multi) == 0 && Native.FindWindow("Shell_SecondaryTrayWnd", null) == 0)
+        if (engine.Read(Multi) == 0 && !Native.ExplorerWindows("Shell_SecondaryTrayWnd").Any())
         {
             var reg = new RegistryStore();
             try
             {
                 reg.SetDword(Multi.Path!, Multi.Name!, 1); NotifyTray();
-                for (var i = 0; i < 50 && Native.FindWindow("Shell_SecondaryTrayWnd", null) == 0; i++) Thread.Sleep(100);
+                for (var i = 0; i < 50 && !Native.ExplorerWindows("Shell_SecondaryTrayWnd").Any(); i++) Thread.Sleep(100);
                 Thread.Sleep(1500);
             }
             finally { reg.SetDword(Multi.Path!, Multi.Name!, 0); } // no notify: the bar stays, as we found it
@@ -258,12 +258,12 @@ public sealed class Coordinator : IDisposable
         var f = FeatureTable.Get("position");
         var orig = Engine.Read(f);
         var cur = orig ?? 3;
-        var h = Native.FindWindow("Shell_TrayWnd", null);
+        var h = Native.ExplorerWindows("Shell_TrayWnd").FirstOrDefault();
         if (h == 0) return false;
         Native.GetWindowRect(h, out var before);
         if (!Refusal.Try(() => _reg.SetDword(f.Path!, f.Name!, cur == 1 ? 3 : 1))) return false;
         await Task.Delay(2000);
-        h = Native.FindWindow("Shell_TrayWnd", null);
+        h = Native.ExplorerWindows("Shell_TrayWnd").FirstOrDefault();
         Native.GetWindowRect(h, out var after);
         var moved = before.Top != after.Top || before.Left != after.Left || before.Right != after.Right;
         Refusal.Try(() => { if (orig is int o) _reg.SetDword(f.Path!, f.Name!, o); else _reg.Delete(f.Path!, f.Name!); });

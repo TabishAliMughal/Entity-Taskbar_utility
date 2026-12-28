@@ -2,7 +2,7 @@
 
 A free, open-source (MIT) Windows 11 utility that sets the taskbar position (left, right, top, bottom), colour, transparency and icon alignment separately for every attached monitor, and exposes every taskbar, tray and Start option Windows offers as a checkbox you can turn on, change or restore. No DLL injection, no explorer patching. Distributed as installers and portable zips on [GitHub releases](https://github.com/TabishAliMughal/Entity-VerticalTaskbar_utility/releases) (not on the Microsoft Store). The builds are not signed yet, so Windows SmartScreen warns on first run.
 
-Status: build 26.12.24, unsigned. The docs live in the Entity root repo (TabishAliMughal/Entity) at `Utilities/Entity-VerticalTaskbar_utility/docs/`. Clean-VM and multi-monitor verification is still open (see `docs/test-plan.md`).
+Status: build 26.12.28, unsigned. The docs live in the Entity root repo (TabishAliMughal/Entity) at `Utilities/Entity-VerticalTaskbar_utility/docs/`. Clean-VM and multi-monitor verification is still open (see `docs/test-plan.md`).
 
 Supports every Windows 11 release (21H2 onwards), x64 and ARM64. App id: `EntityCorporation.VerticalTaskbar`.
 
@@ -25,7 +25,7 @@ Prerequisites: Windows 11, .NET 10 SDK (pinned in `global.json`), Inno Setup 6 (
 dotnet test src/Tests -c Release
 dotnet run --project src/App
 dotnet publish src/App -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -o artifacts/publish-x64
-ISCC /DArch=x64 /DAppVersion=26.12.24 /DSourceDir=artifacts\publish-x64 installer\EntityVerticalTaskbar.iss
+ISCC /DArch=x64 /DAppVersion=26.12.28 /DSourceDir=artifacts\publish-x64 installer\EntityVerticalTaskbar.iss
 ```
 Use `-r win-arm64` and `/DArch=arm64` for ARM64.
 

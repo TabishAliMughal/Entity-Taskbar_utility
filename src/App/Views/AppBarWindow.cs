@@ -429,9 +429,9 @@ public sealed class AppBarWindow : Window
 
     static void MoveTo(TrackedWindow w, MonitorInfo m)
     {
-        if (Native.IsZoomed(w.Hwnd)) Native.ShowWindow(w.Hwnd, 9);
+        if (Native.IsZoomed(w.Hwnd)) Native.ShowWindowAsync(w.Hwnd, 9);
         Native.GetWindowRect(w.Hwnd, out var r);
-        Native.SetWindowPos(w.Hwnd, 0, m.Work.Left + 40, m.Work.Top + 40, Math.Min(r.Width, m.Work.Width - 80), Math.Min(r.Height, m.Work.Height - 80), 0x14);
+        Native.SetWindowPos(w.Hwnd, 0, m.Work.Left + 40, m.Work.Top + 40, Math.Min(r.Width, m.Work.Width - 80), Math.Min(r.Height, m.Work.Height - 80), 0x4014);
     }
 
     void CycleWindows(int dir)

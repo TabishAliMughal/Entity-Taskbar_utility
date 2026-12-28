@@ -48,7 +48,8 @@ public static class Native
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(nint hwnd, int cmd);
     [DllImport("user32.dll")] public static extern bool PostMessage(nint hwnd, int msg, nint w, nint l);
-    [DllImport("user32.dll")] public static extern nint SendMessage(nint hwnd, int msg, nint w, nint l);
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")] public static extern nint SendMessageTimeout(nint hwnd, int msg, nint w, nint l, uint flags, uint timeout, out nint result);
+    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(nint hwnd, int cmd);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern nint SendMessageTimeout(nint hwnd, int msg, nint w, string l, uint flags, uint timeout, out nint result);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int RegisterWindowMessage(string name);
     [DllImport("user32.dll")] public static extern bool RegisterShellHookWindow(nint hwnd);
@@ -67,6 +68,14 @@ public static class Native
     [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
 
     public static string Text(nint hwnd) { var sb = new StringBuilder(256); GetWindowText(hwnd, sb, 256); return sb.ToString(); }
+    /// <summary>Explorer's own windows of a class. Other shells register Shell_TrayWnd too, and theirs must be left alone.</summary>
+    public static IEnumerable<nint> ExplorerWindows(string cls)
+    {
+        nint h = 0;
+        while ((h = FindWindowEx(0, h, cls, null)) != 0)
+            if (Path.GetFileName(NativeEx.ExePathOf(h))?.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase) == true) yield return h;
+    }
+
     public static string Class(nint hwnd) { var sb = new StringBuilder(128); GetClassName(hwnd, sb, 128); return sb.ToString(); }
 
     public static (RECT bounds, RECT work, string device, uint dpi, nint handle, bool primary) MonitorOf(nint hMon)

@@ -89,12 +89,15 @@ public sealed class WindowTracker : IDisposable
         Changed?.Invoke();
     }
 
+    // A hung window never answers, so give up quickly (SMTO_ABORTIFHUNG).
+    static nint AskIcon(nint h, int size) => Native.SendMessageTimeout(h, Native.WM_GETICON, size, 0, 2, 100, out var icon) != 0 ? icon : 0;
+
     static ImageSource? LoadIcon(nint h)
     {
         // Big icons first: the small ones are 16 px and blur at bar size.
-        var ic = Native.SendMessage(h, Native.WM_GETICON, 1, 0);
+        var ic = AskIcon(h, 1);
         if (ic == 0) ic = Native.GetClassLongPtr(h, -14);
-        if (ic == 0) ic = Native.SendMessage(h, Native.WM_GETICON, 2, 0);
+        if (ic == 0) ic = AskIcon(h, 2);
         if (ic == 0) ic = Native.GetClassLongPtr(h, -34);
         if (ic == 0) return null;
         try
@@ -107,8 +110,8 @@ public sealed class WindowTracker : IDisposable
 
     public static void Activate(TrackedWindow w)
     {
-        if (w.Active && !w.Minimized) { Native.ShowWindow(w.Hwnd, 6); return; }
-        if (Native.IsIconic(w.Hwnd)) Native.ShowWindow(w.Hwnd, 9);
+        if (w.Active && !w.Minimized) { Native.ShowWindowAsync(w.Hwnd, 6); return; }
+        if (Native.IsIconic(w.Hwnd)) Native.ShowWindowAsync(w.Hwnd, 9);
         Native.SetForegroundWindow(w.Hwnd);
     }
 
