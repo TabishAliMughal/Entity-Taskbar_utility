@@ -16,12 +16,16 @@ public sealed record BarConfig(
         }
         bool Bo(string id) => V(id) != 0;
         var icon = Bo("bar.smallIcons") ? Math.Min(V("bar.iconSize"), 16) : V("bar.iconSize");
-        return new((Edge)(edgeOverride is { } e ? (int)e : V("bar.edge")), V("bar.thickness"), V("bar.alignment"), Bo("bar.smallIcons"), icon,
+        return new BarConfig((Edge)(edgeOverride is { } e ? (int)e : V("bar.edge")), V("bar.thickness"), V("bar.alignment"), Bo("bar.smallIcons"), icon,
             V("bar.spacing"), Bo("bar.labels"), Bo("bar.autoHide"), V("bar.backdrop"), (uint)V("bar.colour"), V("bar.opacity"),
             (uint)V("bar.maxColour"), Bo("bar.useMaxColour"), V("bar.corner"), V("bar.margin"), Bo("bar.allWindows"),
             Bo("bar.start"), Bo("bar.clock"), Bo("bar.showDesktop"), Bo("bar.scroll"), Bo("bar.middleClose"), Bo("bar.hideFullscreen"), Bo("bar.moveButtons"),
-            Bo("bar.thumbnails"), Bo("bar.pinned"), p is null ? "" : string.Join("|", p.Pinned), Bo("bar.hotkeys"), (DoubleClickAction)V("bar.dblClick"), Bo("bar.iconAnim"));
+            Bo("bar.thumbnails"), Bo("bar.pinned"), p is null ? "" : string.Join("|", p.Pinned), Bo("bar.hotkeys"), (DoubleClickAction)V("bar.dblClick"), Bo("bar.iconAnim"))
+        { ColourSet = p is not null && p.Features.TryGetValue("bar.colour", out var c) && c is { Managed: true, Value: int } };
     }
+
+    /// <summary>False while the colour follows the Windows theme.</summary>
+    public bool ColourSet { get; init; }
 
     public IReadOnlyList<string> PinnedPaths => PinnedOn ? Pinned.Split('|', StringSplitOptions.RemoveEmptyEntries) : [];
 

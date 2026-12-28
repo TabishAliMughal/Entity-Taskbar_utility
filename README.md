@@ -30,7 +30,7 @@ ISCC /DArch=x64 /DAppVersion=26.12.24 /DSourceDir=artifacts\publish-x64 installe
 Use `-r win-arm64` and `/DArch=arm64` for ARM64.
 
 ## Usage
-Run `EntityVerticalTaskbar.exe`; it lives in the tray. Open Settings from the tray icon or by right-clicking a custom bar; drag the bar's inner edge to resize it. Tick "Let Entity manage this" on an option to change it; Reset puts one option back, "Restore my original settings" puts everything back. `--restore` restores Windows values and exits (the uninstaller uses it). A `portable.flag` beside the exe keeps data beside the exe. More in `docs/app.md`.
+Run `EntityVerticalTaskbar.exe`; it lives in the tray. Open Settings from the tray icon or by right-clicking a custom bar; drag the bar's inner edge to resize it. Tick "Let Entity manage this" on an option to change it; Reset puts one option back, "Restore my original settings" puts everything back. `--restore` restores Windows values and exits (the uninstaller uses it). A `portable.flag` beside the exe keeps data beside the exe. The bars are floating glass; if they look solid, turn on Settings > Personalisation > Colours > Transparency effects. More in `docs/app.md`.
 
 ## Licence
 

@@ -20,6 +20,7 @@ public sealed class Coordinator : IDisposable
     readonly DispatcherTimer _hideTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     HashSet<nint> _hiddenOn = [];
     bool _autoHideWanted;
+    Look _look = Glass.Look;
     readonly RunState _state;
     public AppSettings Settings { get; }
     public FeatureEngine Engine { get; }
@@ -61,6 +62,10 @@ public sealed class Coordinator : IDisposable
         if (msg == Native.WM_DISPLAYCHANGE || msg == Native.WM_DPICHANGED || msg == _taskbarCreated
             || (msg == Native.WM_POWERBROADCAST && (int)w == Native.PBT_APMRESUMEAUTOMATIC)
             || (msg == Native.WM_WTSSESSION_CHANGE && (int)w == Native.WTS_SESSION_UNLOCK)) Kick();
+        // Theme, transparency, contrast and animation changes: rebuild only when the look really changed.
+        // Posted, because WinRT calls are not allowed inside a sent broadcast message.
+        if (msg is Native.WM_SETTINGCHANGE or Native.WM_THEMECHANGED or Native.WM_DWMCOLORIZATIONCOLORCHANGED)
+            _msg.Dispatcher.BeginInvoke(() => { if (Glass.Look != _look) Kick(); });
         return 0;
     }
 
@@ -100,6 +105,7 @@ public sealed class Coordinator : IDisposable
 
         HideNative(CurrentPlan.Monitors);
 
+        _look = Glass.Look;
         var wanted = new Dictionary<string, (MonitorInfo Mon, BarConfig Cfg)>();
         foreach (var p in CurrentPlan.Monitors.Where(p => p.Kind == BarKind.Custom))
         {
@@ -110,7 +116,7 @@ public sealed class Coordinator : IDisposable
         foreach (var id in _bars.Keys.Except(wanted.Keys).ToList()) Remove(id);
         foreach (var (id, (m, cfg)) in wanted)
         {
-            var key = $"{cfg}|{m.Bounds.Left},{m.Bounds.Top},{m.Bounds.Width},{m.Bounds.Height}|{m.Dpi}|{m.Handle}";
+            var key = $"{cfg}|{_look}|{m.Bounds.Left},{m.Bounds.Top},{m.Bounds.Width},{m.Bounds.Height}|{m.Dpi}|{m.Handle}";
             if (_bars.TryGetValue(id, out var cur) && cur.Key == key) continue;
             if (cur.Bar is not null) Remove(id);
             var bar = new AppBarWindow(m, cfg, Tracker, Monitors)

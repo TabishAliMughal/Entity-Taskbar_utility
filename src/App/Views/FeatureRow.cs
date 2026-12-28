@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using EntityVerticalTaskbar.App.Services;
 using EntityVerticalTaskbar.Core;
 
 namespace EntityVerticalTaskbar.App.Views;
@@ -58,16 +59,19 @@ public sealed class FeatureRow : Border
     public FeatureRow(FeatureDef def, IFeatureSource src)
     {
         Def = def;
-        Padding = new Thickness(8, 6, 8, 6); BorderThickness = new Thickness(0, 0, 0, 1); BorderBrush = Brushes.LightGray;
+        Padding = new Thickness(16, 10, 12, 10); Margin = new Thickness(0, 0, 0, 4); MinHeight = 64;
+        Glass.Card(this);
         var g = new Grid();
-        foreach (var w in new[] { 190, 0, 170, 120, 70 })
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = w == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(w) });
-        var managed = new CheckBox { Content = "Let Entity manage this", VerticalAlignment = VerticalAlignment.Center, IsChecked = src.Managed };
+        foreach (var w in new[] { new GridLength(1, GridUnitType.Star), new GridLength(180), GridLength.Auto, GridLength.Auto })
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+        var managed = new CheckBox { Content = "Let Entity manage this", VerticalAlignment = VerticalAlignment.Center, IsChecked = src.Managed, Margin = new Thickness(12, 0, 8, 0) };
         System.Windows.Automation.AutomationProperties.SetName(managed, $"Let Entity manage {def.Title}");
-        var title = new TextBlock { Text = def.Title, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, ToolTip = def.Note ?? def.Title };
+        var title = new TextBlock { Text = def.Title, TextWrapping = TextWrapping.Wrap, ToolTip = def.Note ?? def.Title };
         var value = ValueControl(def, src, () => _loading);
-        var chip = new TextBlock { Text = src.StatusText ?? "", Foreground = src.Status == FeatureStatus.Available ? Brushes.Gray : Brushes.OrangeRed, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, FontSize = 11 };
-        var reset = new Button { Content = "Reset", Margin = new Thickness(4, 0, 0, 0), Padding = new Thickness(6, 1, 6, 1), VerticalAlignment = VerticalAlignment.Center };
+        value.HorizontalAlignment = HorizontalAlignment.Right; value.VerticalAlignment = VerticalAlignment.Center;
+        var chip = new TextBlock { Text = src.StatusText ?? "", TextWrapping = TextWrapping.Wrap, FontSize = 12 };
+        chip.SetResourceReference(TextBlock.ForegroundProperty, src.Status == FeatureStatus.Available ? "TextFillColorSecondaryBrush" : "SystemFillColorCautionBrush");
+        var reset = new Button { Content = "Reset", VerticalAlignment = VerticalAlignment.Center };
         System.Windows.Automation.AutomationProperties.SetName(reset, $"Reset {def.Title}");
         var available = src.Status == FeatureStatus.Available;
         managed.IsEnabled = available; value.IsEnabled = available && src.Managed;
@@ -84,11 +88,12 @@ public sealed class FeatureRow : Border
             chip.Text = src.StatusText; chip.Foreground = Brushes.OrangeRed;
         }
         Wire(value, def, Push);
-        Grid.SetColumn(title, 1); Grid.SetColumn(value, 2); Grid.SetColumn(chip, 3); Grid.SetColumn(reset, 4);
-        var box = new StackPanel { Orientation = Orientation.Vertical };
-        box.Children.Add(managed);
-        box.Children.Add(new TextBlock { Text = def.Scope switch { Scope.Global => "All monitors", Scope.PerMonitor => "This monitor", _ => "Custom bar, this monitor" }, FontSize = 10, Foreground = Brushes.Gray });
-        g.Children.Add(box); g.Children.Add(title); g.Children.Add(value); g.Children.Add(chip); g.Children.Add(reset);
+        var about = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        about.Children.Add(title);
+        about.Children.Add(new TextBlock { Text = def.Scope switch { Scope.Global => "All monitors", Scope.PerMonitor => "This monitor", _ => "Custom bar, this monitor" }, FontSize = 12, Opacity = 0.65 });
+        about.Children.Add(chip);
+        Grid.SetColumn(value, 1); Grid.SetColumn(managed, 2); Grid.SetColumn(reset, 3);
+        g.Children.Add(about); g.Children.Add(value); g.Children.Add(managed); g.Children.Add(reset);
         Child = g;
     }
 
@@ -97,7 +102,7 @@ public sealed class FeatureRow : Border
         var v = src.Value;
         switch (d.Kind)
         {
-            case ValueKind.Bool: return new CheckBox { Content = "On", IsChecked = v != 0, VerticalAlignment = VerticalAlignment.Center };
+            case ValueKind.Bool: return new CheckBox { Content = "On", IsChecked = v != 0, MinWidth = 0 };
             case ValueKind.Enum:
             {
                 var cb = new ComboBox { ItemsSource = d.Choices, DisplayMemberPath = nameof(Choice.Label), Width = 160 };

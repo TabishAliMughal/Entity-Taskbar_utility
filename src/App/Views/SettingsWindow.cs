@@ -10,10 +10,11 @@ namespace EntityVerticalTaskbar.App.Views;
 public sealed class SettingsWindow : Window
 {
     readonly Coordinator _c;
-    readonly ListBox _nav = new() { Width = 210 };
+    readonly ListBox _nav = new() { Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
     readonly TextBox _search = new() { Margin = new Thickness(0, 0, 0, 6) };
     readonly StackPanel _page = new();
-    readonly TextBlock _warn = new() { Foreground = Brushes.OrangeRed, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+    readonly TextBlock _warn = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+    readonly TextBlock _heading = new() { FontSize = 24, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12) };
     List<MonitorInfo> _monitors = [];
 
     public SettingsWindow(Coordinator c)
@@ -22,15 +23,21 @@ public sealed class SettingsWindow : Window
         Title = "Entity Vertical Taskbar"; Width = 1000; Height = 700; MinWidth = 760;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         var dock = new DockPanel();
-        DockPanel.SetDock(_nav, Dock.Left); dock.Children.Add(_nav);
-        var right = new DockPanel { Margin = new Thickness(12) };
-        DockPanel.SetDock(_search, Dock.Top); DockPanel.SetDock(_warn, Dock.Top);
+        _warn.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCautionBrush");
+        var side = Glass.Card(_nav); side.Width = 268; side.Margin = new Thickness(8, 8, 0, 8); side.Padding = new Thickness(4);
+        DockPanel.SetDock(side, Dock.Left); dock.Children.Add(side);
+        var right = new DockPanel { Margin = new Thickness(20, 16, 6, 8) };
         System.Windows.Automation.AutomationProperties.SetName(_search, "Search options");
-        right.Children.Add(_search); right.Children.Add(_warn);
+        var hint = new TextBlock { Text = "Search options", IsHitTestVisible = false, Opacity = 0.6, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        _search.TextChanged += (_, _) => hint.Visibility = _search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var search = new Grid { Margin = new Thickness(0, 0, 14, 8) };
+        search.Children.Add(_search); search.Children.Add(hint);
+        foreach (var top in new UIElement[] { _heading, search, _warn }) { DockPanel.SetDock(top, Dock.Top); right.Children.Add(top); }
+        _page.Margin = new Thickness(0, 0, 14, 0);
         right.Children.Add(new ScrollViewer { Content = _page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         dock.Children.Add(right);
         Content = dock;
-        _nav.SelectionChanged += (_, _) => Render();
+        _nav.SelectionChanged += (_, _) => { Render(); Glass.FadeIn(_page); };
         _search.TextChanged += (_, _) => Render();
         c.Updated += OnUpdated;
         Closed += (_, _) => c.Updated -= OnUpdated;
@@ -44,13 +51,23 @@ public sealed class SettingsWindow : Window
         _monitors = _c.Monitors.Count > 0 ? _c.Monitors : Displays.Enumerate();
         var sel = _nav.SelectedIndex;
         _nav.Items.Clear();
-        _nav.Items.Add("General");
-        _nav.Items.Add("Windows taskbar (all monitors)");
-        _nav.Items.Add("System tray icons");
-        _nav.Items.Add("Start menu");
-        foreach (var m in _monitors) _nav.Items.Add($"Monitor: {m.Name.TrimStart('\\', '.')}{(m.Primary ? " (primary)" : "")}");
+        void Nav(string glyph, string text)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var symbol = Glass.Symbol(glyph); symbol.VerticalAlignment = VerticalAlignment.Center; symbol.Margin = new Thickness(0, 0, 12, 0);
+            row.Children.Add(symbol); row.Children.Add(new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 205 });
+            var item = new ListBoxItem { Content = row, Tag = text, ToolTip = text };
+            item.SetResourceReference(StyleProperty, "NavItem");
+            System.Windows.Automation.AutomationProperties.SetName(item, text);
+            _nav.Items.Add(item);
+        }
+        Nav("\uE713", "General");
+        Nav("\uE90E", "Windows taskbar (all monitors)");
+        Nav("\uE7E7", "System tray icons");
+        Nav("\uE71D", "Start menu");
+        foreach (var m in _monitors) Nav("\uE7F4", $"Monitor: {m.Name.TrimStart('\\', '.')}{(m.Primary ? " (primary)" : "")}");
         foreach (var id in _c.Settings.Monitors.Keys.Where(k => _monitors.All(m => m.Id != k)))
-            _nav.Items.Add($"Unplugged: {_c.Settings.Monitors[id].Name}");
+            Nav("\uE7F4", $"Unplugged: {_c.Settings.Monitors[id].Name}");
         _nav.SelectedIndex = sel < 0 ? 0 : Math.Min(sel, _nav.Items.Count - 1);
     }
 
@@ -63,6 +80,8 @@ public sealed class SettingsWindow : Window
             "Detected: " + string.Join(", ", _c.Tools.Select(t => t.Name)) + ". These tools replace or override parts of the Windows taskbar, so the native options below are blocked. Custom bars still work. Entity never changes their settings.";
         var idx = _nav.SelectedIndex;
         if (idx < 0) return;
+        _heading.Text = (string)((ListBoxItem)_nav.Items[idx]).Tag;
+        _warn.Visibility = _warn.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         switch (idx)
         {
             case 0: General(); break;
@@ -146,7 +165,9 @@ public sealed class SettingsWindow : Window
     void Identify(string id)
     {
         var m = _monitors.First(x => x.Id == id);
-        var w = new Window { WindowStyle = WindowStyle.None, ShowInTaskbar = false, Topmost = true, Background = Brushes.Black, Content = new TextBlock { Text = m.Name.TrimStart('\\', '.'), FontSize = 48, Foreground = Brushes.White, Margin = new Thickness(30) }, SizeToContent = SizeToContent.WidthAndHeight, WindowStartupLocation = WindowStartupLocation.Manual };
+        var label = new TextBlock { Text = m.Name.TrimStart('\\', '.'), FontSize = 48, Margin = new Thickness(30) };
+        var w = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Topmost = true, Content = label, SizeToContent = SizeToContent.WidthAndHeight, WindowStartupLocation = WindowStartupLocation.Manual };
+        w.SourceInitialized += (_, _) => Glass.Panel(w);
         w.SourceInitialized += (_, _) => Interop.Native.SetWindowPos(new System.Windows.Interop.WindowInteropHelper(w).Handle, -1, m.Bounds.Left + 60, m.Bounds.Top + 60, 0, 0, 0x1);
         w.Show();
         var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -173,11 +194,14 @@ public sealed class SettingsWindow : Window
         }
     }
 
-    void Refused() => MessageBox.Show(this, "Windows refused this change, so it was not applied.", "Entity Vertical Taskbar", MessageBoxButton.OK, MessageBoxImage.Warning);
+    void Refused() => GlassDialog.Show(this, "Windows refused this change, so it was not applied.");
 
     void General()
     {
-        Header("General", null);
+        var look = Glass.Look;
+        if (!look.Glass && !look.HighContrast)
+            _page.Children.Add(new TextBlock { Text = "Windows transparency effects are off, so Entity draws solid surfaces. For the glass look, turn them on in Settings > Personalisation > Colours.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
+        Header("Behaviour", null);
         CheckBox Opt(string text, bool v, Action<bool> set)
         {
             var cb = new CheckBox { Content = text, IsChecked = v, Margin = new Thickness(0, 4, 0, 4) };
@@ -193,23 +217,23 @@ public sealed class SettingsWindow : Window
         var probe = new Button { Content = "Test native taskbar position (briefly moves the taskbar, then puts it back)", HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(8, 2, 8, 2) };
         probe.Click += async (_, _) =>
         {
-            if (MessageBox.Show(this, "The Windows taskbar will move to another edge for about two seconds and then return. Continue?", "Test native position", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+            if (!GlassDialog.Show(this, "The Windows taskbar will move to another edge for about two seconds and then return. Continue?", "Test native position", cancel: true)) return;
             probe.IsEnabled = false;
             var ok = await _c.ProbeNativeAsync();
-            MessageBox.Show(this, ok ? "Supported: the native taskbar position can be controlled." : "Not supported or blocked. Custom bars will be used.", "Result");
+            GlassDialog.Show(this, ok ? "Supported: the native taskbar position can be controlled." : "Not supported or blocked. Custom bars will be used.", "Result");
             probe.IsEnabled = true; Changed(); Render();
         };
         _page.Children.Add(probe);
         Header("Restore", null);
         Button Act(string text, Action a)
         {
-            var b = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 4), Padding = new Thickness(8, 2, 8, 2) };
+            var b = new Button { Content = text, MinWidth = 300, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 4), Padding = new Thickness(8, 2, 8, 2) };
             b.Click += (_, _) => { a(); Render(); }; _page.Children.Add(b); return b;
         }
         Act("Restore my original settings", () => _c.RestoreEverything(false));
         Act("Reset everything to Windows defaults", () =>
         {
-            if (MessageBox.Show(this, "This removes every taskbar, tray and Start value this app manages, so Windows uses its defaults.", "Reset to Windows defaults", MessageBoxButton.OKCancel) == MessageBoxResult.OK) _c.RestoreEverything(true);
+            if (GlassDialog.Show(this, "This removes every taskbar, tray and Start value this app manages, so Windows uses its defaults.", "Reset to Windows defaults", cancel: true)) _c.RestoreEverything(true);
         });
         Act(_c.Paused ? "Resume Entity" : "Pause Entity (restore the native taskbar)", () => { if (_c.Paused) _c.Resume(); else _c.Pause(); });
         Act("Export profile...", () =>

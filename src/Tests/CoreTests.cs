@@ -327,7 +327,7 @@ public class BarConfigTests
     public void Defaults_WhenNoProfile()
     {
         var c = BarConfig.From(null);
-        Assert.Equal(Edge.Bottom, c.Edge); Assert.Equal(48, c.Thickness); Assert.True(c.Start);
+        Assert.Equal(Edge.Bottom, c.Edge); Assert.Equal(52, c.Thickness); Assert.Equal(8, c.Margin); Assert.Equal(8, c.Corner); Assert.True(c.Start);
     }
 
     [Fact]
@@ -337,7 +337,7 @@ public class BarConfigTests
         p.Features["bar.edge"] = new() { Managed = true, Value = 0 };
         p.Features["bar.thickness"] = new() { Managed = false, Value = 99 };
         var c = BarConfig.From(p);
-        Assert.Equal(Edge.Left, c.Edge); Assert.True(c.Vertical); Assert.Equal(48, c.Thickness);
+        Assert.Equal(Edge.Left, c.Edge); Assert.True(c.Vertical); Assert.Equal(52, c.Thickness);
     }
 
     [Fact]
@@ -402,5 +402,64 @@ public class BarLogicTests
         var c = BarConfig.From(p);
         Assert.Equal(2, c.PinnedPaths.Count); Assert.Equal(DoubleClickAction.TaskManager, c.DoubleClick); Assert.False(c.Hotkeys);
         Assert.Empty(BarConfig.From(new MonitorProfile { Pinned = [@"C:\a.exe"] }).PinnedPaths);
+    }
+}
+
+public class LookTests
+{
+    static readonly Look Dark = new(false, false, true, false, true, 26100);
+    static BarConfig Bar(params (string Id, int Value)[] set)
+    {
+        var p = new MonitorProfile();
+        foreach (var (id, v) in set) p.Features[id] = new() { Managed = true, Value = v };
+        return BarConfig.From(p);
+    }
+
+    [Fact]
+    public void DefaultBar_IsAcrylicInTheThemeColour()
+    {
+        var c = Bar();
+        Assert.Equal(3, Dark.Backdrop(c));
+        Assert.Equal(0xFF171F35, Dark.BarColour(c));
+        Assert.Equal(0xFFFFFFFF, (Dark with { LightTaskbar = true }).BarColour(c));
+    }
+
+    [Theory]
+    [InlineData(false, false, 26100)]
+    [InlineData(true, true, 26100)]
+    [InlineData(true, false, 19045)]
+    public void NoGlass_DefaultBarIsSolidAndOpaque(bool transparency, bool contrast, int build)
+    {
+        var l = Dark with { Transparency = transparency, HighContrast = contrast, Build = build };
+        Assert.Equal(0, l.Backdrop(Bar()));
+        Assert.Equal(255, l.BarAlpha(Bar()));
+    }
+
+    [Fact]
+    public void ChosenTransparency_SurvivesEffectsOff_ButNotHighContrast()
+    {
+        var c = Bar(("bar.backdrop", 1), ("bar.opacity", 50));
+        var off = Dark with { Transparency = false };
+        Assert.Equal(1, off.Backdrop(c));
+        Assert.Equal(32, off.BarAlpha(c));
+        var contrast = Dark with { HighContrast = true };
+        Assert.Equal(0, contrast.Backdrop(c));
+        Assert.Equal(255, contrast.BarAlpha(c));
+    }
+
+    [Fact]
+    public void ChosenColourAndOpacity_AreKept()
+    {
+        var c = Bar(("bar.colour", unchecked((int)0xFF102030)), ("bar.opacity", 50));
+        Assert.Equal(0xFF102030, Dark.BarColour(c));
+        Assert.Equal(102, Dark.BarAlpha(c));
+        Assert.Equal(127, Dark.BarAlpha(Bar(("bar.backdrop", 0), ("bar.opacity", 50))));
+    }
+
+    [Fact]
+    public void TextColour_FollowsLuminance()
+    {
+        Assert.True(Look.IsLight(0xFFFFFF));
+        Assert.False(Look.IsLight(0x171F35));
     }
 }

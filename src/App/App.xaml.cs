@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using EntityVerticalTaskbar.App.Interop;
 using EntityVerticalTaskbar.App.Services;
 using EntityVerticalTaskbar.App.Views;
@@ -26,6 +27,7 @@ public partial class App : Application
         if (!first) { Native.PostMessage(0xFFFF, _showMsg, 0, 0); Shutdown(); return; }
 
         var smoke = e.Args.Contains("--smoke") || e.Args.Contains("--smoke-ui");
+        ThemeMode = ThemeMode.System;
         var state = RunState.Load();
         var settings = _store.Load();
         // Left over from a killed run: give the native bars back before planning again.
@@ -40,9 +42,8 @@ public partial class App : Application
         _coord.SettingsRequested += ShowSettings;
         _coord.ExitRequested += Quit;
         // Posted, so the message box never blocks inside a write (start-up, registry watcher, settings click).
-        _coord.Engine.Refused += f => Dispatcher.BeginInvoke(() => MessageBox.Show(
-            $"Windows does not let apps change \"{f.Title}\", so it was not applied and Entity no longer manages it. Change it in Settings > Personalisation > Taskbar.",
-            "Entity Vertical Taskbar", MessageBoxButton.OK, MessageBoxImage.Warning));
+        _coord.Engine.Refused += f => Dispatcher.BeginInvoke(() => GlassDialog.Show(null,
+            $"Windows does not let apps change \"{f.Title}\", so it was not applied and Entity no longer manages it. Change it in Settings > Personalisation > Taskbar."));
         _coord.Start();
         BuildTray();
         var hook = new System.Windows.Interop.HwndSource(new("EntityVT.Show") { WindowStyle = unchecked((int)0x80000000) });
@@ -55,8 +56,7 @@ public partial class App : Application
 
     void FirstRun(AppSettings s)
     {
-        MessageBox.Show("Entity Vertical Taskbar changes Windows taskbar settings only for options you tick (Let Entity manage this). It remembers the value Windows had before, and every option has Reset. Exiting the app puts your Windows settings back unless you turn that off. Custom bars never touch other apps.",
-            "Welcome", MessageBoxButton.OK, MessageBoxImage.Information);
+        GlassDialog.Show(null, "Entity Vertical Taskbar changes Windows taskbar settings only for options you tick (Let Entity manage this). It remembers the value Windows had before, and every option has Reset. Exiting the app puts your Windows settings back unless you turn that off. Custom bars never touch other apps.", "Welcome");
         s.FirstRunDone = true; _coord!.Save();
     }
 
@@ -90,14 +90,26 @@ public partial class App : Application
         t.Start();
     }
 
+    ContextMenu TrayMenu()
+    {
+        MenuItem Item(string header, string glyph, Action click)
+        {
+            var i = new MenuItem { Header = header, Icon = Glass.Symbol(glyph) };
+            i.Click += (_, _) => click();
+            return i;
+        }
+        var menu = new ContextMenu { Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
+        menu.Items.Add(Item("Settings", "\uE713", ShowSettings));
+        menu.Items.Add(Item(_coord!.Paused ? "Resume" : "Pause (restore native taskbar)", _coord.Paused ? "\uE768" : "\uE769", () => { if (_coord.Paused) _coord.Resume(); else _coord.Pause(); }));
+        menu.Items.Add(Item("Exit", "\uE7E8", Quit));
+        Glass.TakeFocusWhenOpen(menu);
+        return menu;
+    }
+
     void BuildTray()
     {
-        var menu = new System.Windows.Forms.ContextMenuStrip();
-        menu.Items.Add("Settings", null, (_, _) => ShowSettings());
-        var pause = menu.Items.Add("Pause (restore native taskbar)", null, (_, _) => { if (_coord!.Paused) _coord.Resume(); else _coord.Pause(); });
-        _coord!.Updated += () => pause.Text = _coord.Paused ? "Resume" : "Pause (restore native taskbar)";
-        menu.Items.Add("Exit", null, (_, _) => Quit());
-        _tray = new System.Windows.Forms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Entity Vertical Taskbar", Visible = true, ContextMenuStrip = menu };
+        _tray = new System.Windows.Forms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Entity Vertical Taskbar", Visible = true };
+        _tray.MouseUp += (_, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Right) TrayMenu().IsOpen = true; };
         _tray.DoubleClick += (_, _) => ShowSettings();
     }
 

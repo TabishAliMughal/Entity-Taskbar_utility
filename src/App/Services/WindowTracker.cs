@@ -91,10 +91,11 @@ public sealed class WindowTracker : IDisposable
 
     static ImageSource? LoadIcon(nint h)
     {
-        var ic = Native.SendMessage(h, Native.WM_GETICON, 2, 0);
-        if (ic == 0) ic = Native.SendMessage(h, Native.WM_GETICON, 1, 0);
-        if (ic == 0) ic = Native.GetClassLongPtr(h, -34);
+        // Big icons first: the small ones are 16 px and blur at bar size.
+        var ic = Native.SendMessage(h, Native.WM_GETICON, 1, 0);
         if (ic == 0) ic = Native.GetClassLongPtr(h, -14);
+        if (ic == 0) ic = Native.SendMessage(h, Native.WM_GETICON, 2, 0);
+        if (ic == 0) ic = Native.GetClassLongPtr(h, -34);
         if (ic == 0) return null;
         try
         {
