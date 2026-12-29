@@ -368,3 +368,7 @@ Status: [x] done, [ ] pending. This is the only task record (never put tasks or 
 - **Agent:** backend-dotnet
 - **Done when:** the Rusty Files dock options our bar can sensibly support are added with tests, windows of one app combine into one button (setting, on by default), and 26.12.29 is published from the release workflow.
 - **Status (2026-12-29):** Released v26.12.29 (CI and release workflow green). Self-test of the published x64 portable passed. Not ticked: auto-hide options, delays, attention bounce, new button clicks and the volume wheel are not verified on the desktop.
+
+### 51. [ ] 26.12.30: taskbar layout options, islands, tray items, themes, previews, magnification (ecosystem task 218)
+- **Agent:** backend-dotnet
+- **Done when:** every new option is optional and verified on the desktop; local build for the user first, release only after they approve.

@@ -210,6 +210,8 @@ public sealed class SettingsWindow : Window
         }
         Opt("Start with Windows", _c.Settings.Autostart, v => { if (Refusal.Try(() => Autostart.Set(v))) _c.Settings.Autostart = v; else { Refused(); Render(); } });
         Opt("Use custom bars on every monitor (hide the native taskbar)", _c.Settings.CustomEverywhere, v => _c.Settings.CustomEverywhere = v);
+        Opt("Show the windows of all displays on every custom bar", _c.Settings.AllWindows, v => _c.Settings.AllWindows = v);
+        Opt("Taskbar on the primary display only (it then shows all windows)", _c.Settings.PrimaryOnly, v => _c.Settings.PrimaryOnly = v);
         Opt("Put the Windows settings back when Entity exits", _c.Settings.RestoreOnExit, v => _c.Settings.RestoreOnExit = v);
         var nativeText = _c.NativeBlocked ? "Native taskbar position: blocked (see the warning above)" :
             _c.NativeSupported ? "Native taskbar position: supported" : "Native taskbar position: not confirmed. Custom bars are used until you run the test.";
@@ -248,6 +250,7 @@ public sealed class SettingsWindow : Window
             var imported = new SettingsStore(d.FileName).Load();
             _c.Settings.Features = imported.Features; _c.Settings.Monitors = imported.Monitors;
             _c.Settings.CustomEverywhere = imported.CustomEverywhere;
+            _c.Settings.AllWindows = imported.AllWindows; _c.Settings.PrimaryOnly = imported.PrimaryOnly;
             _c.Save(); _c.Engine.ApplyAllManaged(); _c.Apply();
         });
         Header("About", null);

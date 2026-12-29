@@ -544,3 +544,59 @@ public class GroupingTests
     [InlineData(20 * 1048576, "20M")]
     public void NetworkSpeed_IsShort(long bytes, string text) => Assert.Equal(text, NetSpeed.Format(bytes));
 }
+
+public class PrimaryOnlyTests
+{
+    static MonitorWish M(string id, bool primary) => new(id, primary, Edge.Left, false);
+
+    [Theory]
+    [InlineData(true, false, BarKind.Native)]
+    [InlineData(true, true, BarKind.Custom)]
+    [InlineData(false, false, BarKind.Custom)]
+    public void OtherDisplays_GetNoBar_AndTheirNativeOneIsHidden(bool supported, bool everywhere, BarKind primary)
+    {
+        var plan = Planner.Build([M("b", false), M("a", true)], supported, everywhere, true);
+        Assert.Equal(primary, plan.Monitors.Single(m => m.Id == "a").Kind);
+        Assert.Equal((BarKind.None, true), (plan.Monitors.Single(m => m.Id == "b").Kind, plan.Monitors.Single(m => m.Id == "b").HideNative));
+        Assert.False(plan.NativeMultiDisplay);
+    }
+
+    [Fact]
+    public void NewSettings_AreOffByDefault()
+    {
+        var s = new AppSettings(); var c = BarConfig.From(null);
+        Assert.False(s.AllWindows || s.PrimaryOnly || c.Islands || c.StatusIcons || c.AllWindows || c.Theme != 0);
+    }
+}
+
+public class MagnifierTests
+{
+    static readonly (double, double)[] Row = [(0, 40), (40, 40), (80, 40), (120, 40), (160, 40)];
+
+    [Fact]
+    public void IconUnderPointer_IsLargest_AndNeighboursDoNotOverlap()
+    {
+        var r = Magnifier.Apply(Row, 100, 2, 100);
+        Assert.Equal(2, r[2].Scale, 3);
+        Assert.Equal(r[1].Scale, r[3].Scale, 3);
+        Assert.True(r[1].Scale > r[0].Scale);
+        for (var i = 0; i + 1 < r.Length; i++)
+        {
+            var end = 40 * i + 20 + r[i].Shift + 20 * r[i].Scale;
+            var next = 40 * (i + 1) + 20 + r[i + 1].Shift - 20 * r[i + 1].Scale;
+            Assert.True(end <= next + 0.001);
+        }
+    }
+
+    [Fact]
+    public void FarPointer_ChangesNothing() => Assert.All(Magnifier.Apply(Row, 900, 2, 100), x => Assert.Equal((1.0, 0.0), x));
+
+    [Fact]
+    public void Previews_ShrinkTogetherToFitTheScreen()
+    {
+        var one = PreviewLayout.Fit([(1920, 1080)], 280, 180, false, 16, 1900);
+        Assert.Equal((280, 157), one[0]);
+        var many = PreviewLayout.Fit(Enumerable.Repeat((1920, 1080), 10).ToList(), 280, 180, false, 16, 1900);
+        Assert.True(many.Sum(s => s.W + 16) <= 1900);
+    }
+}

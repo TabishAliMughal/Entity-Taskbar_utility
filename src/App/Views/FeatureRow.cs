@@ -100,6 +100,12 @@ public sealed class FeatureRow : Border
     static FrameworkElement ValueControl(FeatureDef d, IFeatureSource src, Func<bool> _)
     {
         var v = src.Value;
+        if (d.Id == "bar.theme")
+        {
+            var themes = new ComboBox { ItemsSource = BarTheme.All, DisplayMemberPath = nameof(BarTheme.Name), Width = 160 };
+            themes.SelectedItem = BarTheme.Get(v);
+            return themes;
+        }
         switch (d.Kind)
         {
             case ValueKind.Bool: return new CheckBox { Content = "On", IsChecked = v != 0, MinWidth = 0 };
@@ -134,7 +140,7 @@ public sealed class FeatureRow : Border
     static int Read(FrameworkElement c, FeatureDef d) => c switch
     {
         CheckBox cb => cb.IsChecked == true ? 1 : 0,
-        ComboBox co => ((Choice)co.SelectedItem).Value,
+        ComboBox co => co.SelectedItem is BarTheme t ? t.Id : ((Choice)co.SelectedItem).Value,
         Slider s => (int)s.Value,
         TextBox t => uint.TryParse(t.Text.TrimStart('#'), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var u) ? (int)u : d.WindowsDefault,
         _ => d.WindowsDefault,

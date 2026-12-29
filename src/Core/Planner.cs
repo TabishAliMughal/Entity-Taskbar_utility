@@ -1,7 +1,7 @@
 namespace EntityVerticalTaskbar.Core;
 
 public enum Edge { Left = 0, Top = 1, Right = 2, Bottom = 3 }
-public enum BarKind { Native, Custom }
+public enum BarKind { Native, Custom, None }
 
 public sealed record MonitorWish(string Id, bool IsPrimary, Edge Edge, bool WantsCustom);
 public sealed record MonitorPlan(string Id, BarKind Kind, Edge Edge, bool HideNative);
@@ -10,9 +10,15 @@ public sealed record Plan(Edge NativeEdge, bool NativeMultiDisplay, IReadOnlyLis
 /// <summary>Architecture section 3 as a pure function.</summary>
 public static class Planner
 {
-    public static Plan Build(IReadOnlyList<MonitorWish> monitors, bool nativeSupported, bool customEverywhere)
+    public static Plan Build(IReadOnlyList<MonitorWish> monitors, bool nativeSupported, bool customEverywhere, bool primaryOnly = false)
     {
         var primary = monitors.FirstOrDefault(m => m.IsPrimary) ?? monitors[0];
+        if (primaryOnly && monitors.Count > 1)
+        {
+            // The other displays get no bar at all, so their native one is hidden too.
+            var alone = Build([primary], nativeSupported, customEverywhere);
+            return alone with { NativeMultiDisplay = false, Monitors = [.. alone.Monitors, .. monitors.Where(m => m != primary).Select(m => new MonitorPlan(m.Id, BarKind.None, m.Edge, true))] };
+        }
         if (!nativeSupported || customEverywhere)
             return new(primary.Edge, false, monitors.Select(m => new MonitorPlan(m.Id, BarKind.Custom, m.Edge, true)).ToList());
 

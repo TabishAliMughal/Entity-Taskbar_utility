@@ -22,6 +22,8 @@ public sealed class AppSettings
     public const int CurrentVersion = 1;
     public int Version { get; set; } = CurrentVersion;
     public bool CustomEverywhere { get; set; }
+    public bool AllWindows { get; set; }
+    public bool PrimaryOnly { get; set; }
     public bool Autostart { get; set; }
     public bool RestoreOnExit { get; set; } = true;
     public bool FirstRunDone { get; set; }

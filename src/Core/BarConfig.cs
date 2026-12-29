@@ -23,6 +23,7 @@ public sealed record BarConfig(
             Bo("bar.thumbnails"), Bo("bar.pinned"), p is null ? "" : string.Join("|", p.Pinned), Bo("bar.hotkeys"), (DoubleClickAction)V("bar.dblClick"), Bo("bar.iconAnim"))
         {
             ColourSet = p is not null && p.Features.TryGetValue("bar.colour", out var c) && c is { Managed: true, Value: int },
+            Theme = V("bar.theme"), PreviewDelay = V("bar.previewDelay"), Peek = Bo("bar.peek"), PeekDelay = V("bar.peekDelay"), Follow = V("bar.follow"), Islands = Bo("bar.islands"), NetIcon = Bo("bar.netIcon"), VolIcon = Bo("bar.volIcon"), BatIcon = Bo("bar.batIcon"), Date = Bo("bar.date"),
             Reserve = Bo("bar.reserve"), Group = Bo("bar.group"), Divider = Bo("bar.divider"), LabelSize = V("bar.labelSize"),
             Search = Bo("bar.search"), TaskManager = Bo("bar.taskManager"), Downloads = Bo("bar.downloads"), RecycleBin = Bo("bar.recycle"),
             Seconds = Bo("bar.seconds"), Battery = Bo("bar.battery"), Network = Bo("bar.network"),
@@ -32,6 +33,18 @@ public sealed record BarConfig(
         };
     }
 
+    public bool Islands { get; init; }
+    public int Theme { get; init; }
+    public int PreviewDelay { get; init; }
+    public bool Peek { get; init; }
+    public int PeekDelay { get; init; }
+    /// <summary>Largest magnification in percent while the pointer is over the icons; 0 is off.</summary>
+    public int Follow { get; init; }
+    public bool NetIcon { get; init; }
+    public bool VolIcon { get; init; }
+    public bool BatIcon { get; init; }
+    public bool Date { get; init; }
+    public bool StatusIcons => NetIcon || VolIcon || BatIcon;
     public bool Reserve { get; init; }
     public bool Group { get; init; }
     public bool Divider { get; init; }

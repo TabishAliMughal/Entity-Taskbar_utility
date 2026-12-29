@@ -73,8 +73,10 @@ public partial class App : Application
         p.Features["bar.thickness"] = new() { Managed = true, Value = 72 };
         foreach (var id in new[] { "bar.thumbnails", "bar.pinned", "bar.hotkeys", "bar.iconAnim" }) p.Features[id] = new() { Managed = true, Value = 1 };
         p.Features["bar.dblClick"] = new() { Managed = true, Value = 1 };
-        foreach (var id in new[] { "bar.divider", "bar.search", "bar.taskManager", "bar.downloads", "bar.recycle", "bar.seconds", "bar.battery", "bar.network", "bar.quickSettings", "bar.notifications", "bar.attention", "bar.allWindows" })
+        p.Features["bar.follow"] = new() { Managed = true, Value = 160 };
+        foreach (var id in new[] { "bar.divider", "bar.search", "bar.taskManager", "bar.downloads", "bar.recycle", "bar.seconds", "bar.battery", "bar.network", "bar.quickSettings", "bar.notifications", "bar.attention", "bar.allWindows", "bar.islands", "bar.netIcon", "bar.volIcon", "bar.batIcon" })
             p.Features[id] = new() { Managed = true, Value = 1 };
+        if (int.TryParse(Environment.GetEnvironmentVariable("EVT_SMOKE_THEME"), out var theme)) p.Features["bar.theme"] = new() { Managed = true, Value = theme };
         p.Pinned.Add(Path.Combine(Environment.SystemDirectory, "notepad.exe"));
         s.NativePositionSupported = true;
     }
@@ -93,7 +95,7 @@ public partial class App : Application
                 () => File.AppendAllLines(report, _coord!.Bars.Select(b => b.PickerTest()).ToList()));
         };
         probe.Start();
-        var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(e.Contains("--smoke-ui") ? 14 : 7) };
+        var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(int.TryParse(Environment.GetEnvironmentVariable("EVT_SMOKE_SECONDS"), out var s) ? s : e.Contains("--smoke-ui") ? 14 : 7) };
         t.Tick += (_, _) => { t.Stop(); Quit(); };
         t.Start();
     }

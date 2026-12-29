@@ -1,9 +1,9 @@
-; Build: ISCC /DArch=x64 /DAppVersion=26.12.29 /DSourceDir=<publish dir> /DOutDir=<out> EntityVerticalTaskbar.iss
+; Build: ISCC /DArch=x64 /DAppVersion=26.12.30 /DSourceDir=<publish dir> /DOutDir=<out> EntityVerticalTaskbar.iss
 #ifndef Arch
   #define Arch "x64"
 #endif
 #ifndef AppVersion
-  #define AppVersion "26.12.29"
+  #define AppVersion "26.12.30"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\artifacts\publish-" + Arch

@@ -1,0 +1,31 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:s="clr-namespace:System;assembly=System.Runtime">
+    <!-- Clear pill-shaped glass: thin tint, bright edges where light catches, a lens-like rim shade. No blur. -->
+    <s:Int32 x:Key="Theme.Id">1</s:Int32>
+    <s:String x:Key="Theme.Name">Liquid Glass</s:String>
+    <s:Boolean x:Key="Theme.Blur">False</s:Boolean>
+    <s:Boolean x:Key="Theme.Pill">True</s:Boolean>
+    <s:Double x:Key="Theme.Alpha">0.72</s:Double>
+    <s:Double x:Key="Theme.Speed">0.6</s:Double>
+    <s:Double x:Key="Theme.RimThickness">1.5</s:Double>
+    <CornerRadius x:Key="Theme.ButtonRadius">999</CornerRadius>
+    <LinearGradientBrush x:Key="Theme.Sheen" StartPoint="0,0" EndPoint="0.35,1">
+        <GradientStop Color="#55FFFFFF" Offset="0" />
+        <GradientStop Color="#14FFFFFF" Offset="0.3" />
+        <GradientStop Color="#00FFFFFF" Offset="0.55" />
+        <GradientStop Color="#08FFFFFF" Offset="0.85" />
+        <GradientStop Color="#30FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="Theme.Depth" RadiusX="0.75" RadiusY="0.9">
+        <GradientStop Color="#00000000" Offset="0.6" />
+        <GradientStop Color="#1A9FD8FF" Offset="0.86" />
+        <GradientStop Color="#30000000" Offset="1" />
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="Theme.Rim" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#F0FFFFFF" Offset="0" />
+        <GradientStop Color="#38FFFFFF" Offset="0.3" />
+        <GradientStop Color="#22FFFFFF" Offset="0.7" />
+        <GradientStop Color="#C0FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+</ResourceDictionary>

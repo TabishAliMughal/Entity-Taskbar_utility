@@ -94,13 +94,13 @@ public sealed class Coordinator : IDisposable
         foreach (var m in Monitors) Settings.Profile(m.Id).Name = m.Name;
         CurrentPlan = SmokeMonitor is not null
             ? new Plan(Edge.Bottom, false, [new MonitorPlan(SmokeMonitor, BarKind.Custom, Edge.Top, false)])
-            : Planner.Build(Monitors.Select(Wish).ToList(), NativeSupported, Settings.CustomEverywhere);
+            : Planner.Build(Monitors.Select(Wish).ToList(), NativeSupported, Settings.CustomEverywhere, Settings.PrimaryOnly);
 
         var customNeeded = CurrentPlan.Monitors.Any(p => p.Kind == BarKind.Custom && !Monitors.First(m => m.Id == p.Id).Primary);
         // Explorer can still show a second taskbar with "all displays" off, and drops it on the next layout change.
         if (!_state.NativeHidden && Engine.Read(Multi) == 0 && Native.ExplorerWindows("Shell_SecondaryTrayWnd").Any())
         { _state.SecondaryShownWhileOff = true; _state.Save(); }
-        if (SmokeMonitor is null && NativeSupported && customNeeded && Monitors.Count > 1) Engine.Borrow(Multi, 0, _state.Save);
+        if (SmokeMonitor is null && NativeSupported && (customNeeded || Settings.PrimaryOnly) && Monitors.Count > 1) Engine.Borrow(Multi, 0, _state.Save);
         else Engine.Return(Multi, _state.Save);
 
         HideNative(CurrentPlan.Monitors);
@@ -111,7 +111,9 @@ public sealed class Coordinator : IDisposable
         {
             var m = Monitors.First(x => x.Id == p.Id);
             Settings.Monitors.TryGetValue(m.Id, out var prof);
-            wanted[m.Id] = (m, BarConfig.From(prof, p.Edge));
+            var cfg = BarConfig.From(prof, p.Edge);
+            // With one taskbar only, windows on other displays would otherwise be on none.
+            wanted[m.Id] = (m, Settings.AllWindows || Settings.PrimaryOnly ? cfg with { AllWindows = true } : cfg);
         }
         foreach (var id in _bars.Keys.Except(wanted.Keys).ToList()) Remove(id);
         foreach (var (id, (m, cfg)) in wanted)
@@ -247,7 +249,7 @@ public sealed class Coordinator : IDisposable
         Engine.RestoreAll(windowsDefaults);
         TrayIcons.RestoreAll(Settings, windowsDefaults);
         foreach (var p in Settings.Monitors.Values) p.Features.Clear();
-        Settings.CustomEverywhere = false;
+        Settings.CustomEverywhere = Settings.AllWindows = Settings.PrimaryOnly = false;
         Save(); Apply();
     }
 

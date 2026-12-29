@@ -72,6 +72,45 @@ public sealed class HideDelayer
     }
 }
 
+public static class Magnifier
+{
+    /// <summary>
+    /// Scale and shift of each icon for a pointer at <paramref name="pointer"/> along the bar. Positions are the resting ones,
+    /// so the result cannot chase itself. Neighbours move apart by what the icons grew, spread evenly to both sides.
+    /// </summary>
+    public static (double Scale, double Shift)[] Apply(IReadOnlyList<(double Start, double Length)> items, double pointer, double max, double reach)
+    {
+        var scales = items.Select(i =>
+        {
+            var d = Math.Abs(pointer - (i.Start + i.Length / 2)) / reach;
+            return d >= 1 ? 1.0 : 1 + (max - 1) * (1 + Math.Cos(Math.PI * d)) / 2;
+        }).ToArray();
+        var grown = items.Select((x, n) => x.Length * (scales[n] - 1)).ToArray();
+        var before = -grown.Sum() / 2;
+        var result = new (double, double)[items.Count];
+        for (var n = 0; n < items.Count; n++)
+        {
+            result[n] = (scales[n], before + grown[n] / 2);
+            before += grown[n];
+        }
+        return result;
+    }
+}
+
+public static class PreviewLayout
+{
+    /// <summary>Preview sizes for several windows side by side (or stacked), all shrunk together until they fit.</summary>
+    public static List<(int W, int H)> Fit(IReadOnlyList<(int W, int H)> sources, int maxW, int maxH, bool stacked, int chrome, int available)
+    {
+        var sizes = sources.Select(s => ThumbnailMath.Fit(s.W, s.H, maxW, maxH)).ToList();
+        var used = sizes.Sum(s => stacked ? s.H : s.W);
+        var room = Math.Max(1, available - chrome * sizes.Count);
+        if (used <= room) return sizes;
+        var k = (double)room / used;
+        return sizes.Select(s => (Math.Max(1, (int)(s.W * k)), Math.Max(1, (int)(s.H * k)))).ToList();
+    }
+}
+
 public static class NetSpeed
 {
     public static string Format(long bytesPerSecond) => bytesPerSecond switch

@@ -1,0 +1,19 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:s="clr-namespace:System;assembly=System.Runtime">
+    <!-- The default: Windows 11 acrylic with a light sheen. -->
+    <s:Int32 x:Key="Theme.Id">0</s:Int32>
+    <s:String x:Key="Theme.Name">Glass</s:String>
+    <s:Boolean x:Key="Theme.Blur">True</s:Boolean>
+    <s:Boolean x:Key="Theme.Pill">False</s:Boolean>
+    <s:Double x:Key="Theme.Alpha">1</s:Double>
+    <s:Double x:Key="Theme.Speed">1</s:Double>
+    <s:Double x:Key="Theme.RimThickness">1</s:Double>
+    <CornerRadius x:Key="Theme.ButtonRadius">6</CornerRadius>
+    <LinearGradientBrush x:Key="Theme.Sheen" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#1FFFFFFF" Offset="0" />
+        <GradientStop Color="#03FFFFFF" Offset="1" />
+    </LinearGradientBrush>
+    <x:Null x:Key="Theme.Depth" />
+    <x:Null x:Key="Theme.Rim" />
+</ResourceDictionary>
