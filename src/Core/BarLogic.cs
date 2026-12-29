@@ -1,4 +1,4 @@
-namespace EntityVerticalTaskbar.Core;
+namespace EntityTaskbar.Core;
 
 public enum DoubleClickAction { None = 0, ShowDesktop = 1, TaskManager = 2, Start = 3 }
 

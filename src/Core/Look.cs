@@ -1,4 +1,4 @@
-namespace EntityVerticalTaskbar.Core;
+namespace EntityTaskbar.Core;
 
 /// <summary>What Windows allows right now, and the glass rules that follow from it (MyStandard WindowsGlassStandard.md).</summary>
 public sealed record Look(bool LightTaskbar, bool LightApps, bool Transparency, bool HighContrast, bool Motion, int Build)

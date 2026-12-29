@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace EntityVerticalTaskbar.App.Interop;
+namespace EntityTaskbar.App.Interop;
 
 [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; public int Width => Right - Left; public int Height => Bottom - Top; }
 [StructLayout(LayoutKind.Sequential)] public struct APPBARDATA { public int cbSize; public nint hWnd; public uint uCallbackMessage; public uint uEdge; public RECT rc; public nint lParam; }

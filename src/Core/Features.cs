@@ -1,4 +1,4 @@
-namespace EntityVerticalTaskbar.Core;
+namespace EntityTaskbar.Core;
 
 public enum Scope { Global, PerMonitor, CustomBarOnly }
 public enum ValueKind { Bool, Enum, Int, Colour }

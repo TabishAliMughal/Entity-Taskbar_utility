@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace EntityVerticalTaskbar.Core;
+namespace EntityTaskbar.Core;
 
 public sealed class FeatureState
 {
@@ -33,6 +33,22 @@ public sealed class AppSettings
 
     public FeatureState State(string id) => Features.TryGetValue(id, out var s) ? s : Features[id] = new();
     public MonitorProfile Profile(string monitorId) => Monitors.TryGetValue(monitorId, out var p) ? p : Monitors[monitorId] = new();
+}
+
+/// <summary>Carries the data of the app's former name into its new folder. The old folder is left alone.</summary>
+public static class Rename
+{
+    public const string OldName = "EntityVerticalTaskbar", Name = "EntityTaskbar";
+
+    /// <summary>Copies when the new folder has no settings yet, or the old app has saved since (the user went back to it for a while).</summary>
+    public static void CarryOver(string oldDir, string newDir)
+    {
+        var from = Path.Combine(oldDir, "settings.json");
+        var to = Path.Combine(newDir, "settings.json");
+        if (!File.Exists(from) || (File.Exists(to) && File.GetLastWriteTimeUtc(from) <= File.GetLastWriteTimeUtc(to))) return;
+        Directory.CreateDirectory(newDir);
+        foreach (var file in Directory.GetFiles(oldDir)) File.Copy(file, Path.Combine(newDir, Path.GetFileName(file)), true);
+    }
 }
 
 public sealed class SettingsStore(string path)

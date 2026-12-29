@@ -3,11 +3,11 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using EntityVerticalTaskbar.App.Interop;
-using EntityVerticalTaskbar.Core;
+using EntityTaskbar.App.Interop;
+using EntityTaskbar.Core;
 using Microsoft.Win32;
 
-namespace EntityVerticalTaskbar.App.Services;
+namespace EntityTaskbar.App.Services;
 
 /// <summary>The Win32 and WPF half of the glass look; the rules are in <see cref="Core.Look"/>.</summary>
 static class Glass

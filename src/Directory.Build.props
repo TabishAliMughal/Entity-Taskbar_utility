@@ -8,6 +8,6 @@
     <AnalysisLevel>latest</AnalysisLevel>
     <Version>26.12.30</Version>
     <Authors>Entity Corporation</Authors>
-    <Product>Entity Vertical Taskbar</Product>
+    <Product>Entity Taskbar</Product>
   </PropertyGroup>
 </Project>

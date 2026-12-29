@@ -1,4 +1,4 @@
-namespace EntityVerticalTaskbar.Core;
+namespace EntityTaskbar.Core;
 
 public interface IRegistryStore
 {

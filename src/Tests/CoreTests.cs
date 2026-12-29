@@ -1,7 +1,7 @@
-using EntityVerticalTaskbar.Core;
+using EntityTaskbar.Core;
 using Xunit;
 
-namespace EntityVerticalTaskbar.Tests;
+namespace EntityTaskbar.Tests;
 
 sealed class FakeRegistry : IRegistryStore
 {
@@ -599,4 +599,38 @@ public class MagnifierTests
         var many = PreviewLayout.Fit(Enumerable.Repeat((1920, 1080), 10).ToList(), 280, 180, false, 16, 1900);
         Assert.True(many.Sum(s => s.W + 16) <= 1900);
     }
+}
+
+public class RenameTests
+{
+    static string Dir() => Directory.CreateTempSubdirectory("evt").FullName;
+
+    [Fact]
+    public void OldSettingsAndPins_AreCopied_AndTheOldFolderStays()
+    {
+        var old = Dir(); var now = Path.Combine(Dir(), "new");
+        var s = new AppSettings(); s.Profile("m").Pinned.Add(@"C:\a.exe");
+        new SettingsStore(Path.Combine(old, "settings.json")).Save(s);
+        File.WriteAllText(Path.Combine(old, "state.json"), "{}");
+        Rename.CarryOver(old, now);
+        Assert.Equal([@"C:\a.exe"], new SettingsStore(Path.Combine(now, "settings.json")).Load().Profile("m").Pinned);
+        Assert.True(File.Exists(Path.Combine(now, "state.json")) && File.Exists(Path.Combine(old, "settings.json")));
+    }
+
+    [Fact]
+    public void NewerNewSettings_AreNotOverwritten_UntilTheOldAppSavesAgain()
+    {
+        var old = Dir(); var now = Dir();
+        var from = Path.Combine(old, "settings.json"); var to = Path.Combine(now, "settings.json");
+        File.WriteAllText(from, "old"); File.WriteAllText(to, "new");
+        File.SetLastWriteTimeUtc(from, DateTime.UtcNow.AddHours(-1));
+        Rename.CarryOver(old, now);
+        Assert.Equal("new", File.ReadAllText(to));
+        File.SetLastWriteTimeUtc(from, DateTime.UtcNow.AddHours(1));
+        Rename.CarryOver(old, now);
+        Assert.Equal("old", File.ReadAllText(to));
+    }
+
+    [Fact]
+    public void NothingToCarry_IsFine() => Rename.CarryOver(Path.Combine(Dir(), "missing"), Dir());
 }

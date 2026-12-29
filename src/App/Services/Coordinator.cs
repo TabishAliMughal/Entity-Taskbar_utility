@@ -1,11 +1,11 @@
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using System.Windows.Threading;
-using EntityVerticalTaskbar.App.Interop;
-using EntityVerticalTaskbar.App.Views;
-using EntityVerticalTaskbar.Core;
+using EntityTaskbar.App.Interop;
+using EntityTaskbar.App.Views;
+using EntityTaskbar.Core;
 
-namespace EntityVerticalTaskbar.App.Services;
+namespace EntityTaskbar.App.Services;
 
 /// <summary>Owns the plan: native bars (via registry settings), custom appbars, hiding the native bar behind them, tint, restore.</summary>
 public sealed class Coordinator : IDisposable

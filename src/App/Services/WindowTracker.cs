@@ -4,10 +4,10 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using EntityVerticalTaskbar.App.Interop;
-using EntityVerticalTaskbar.Core;
+using EntityTaskbar.App.Interop;
+using EntityTaskbar.Core;
 
-namespace EntityVerticalTaskbar.App.Services;
+namespace EntityTaskbar.App.Services;
 
 public sealed class TrackedWindow(nint hwnd) : INotifyPropertyChanged
 {

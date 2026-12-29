@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace EntityVerticalTaskbar.App.Services;
+namespace EntityTaskbar.App.Services;
 
 /// <summary>Crash-safe marker. Dirty = a previous run did not exit cleanly, so saved native state must be restored.</summary>
 public sealed class RunState

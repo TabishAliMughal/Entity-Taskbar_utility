@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 
-namespace EntityVerticalTaskbar.App.Views;
+namespace EntityTaskbar.App.Views;
 
 /// <summary>Message box with the app's theme and backdrop (the Win32 one cannot take them).</summary>
 static class GlassDialog
@@ -27,6 +27,6 @@ static class GlassDialog
     }
 
     /// <summary>True when OK was chosen.</summary>
-    public static bool Show(Window? owner, string text, string title = "Entity Vertical Taskbar", bool cancel = false) =>
+    public static bool Show(Window? owner, string text, string title = "Entity Taskbar", bool cancel = false) =>
         Create(owner, text, title, cancel).ShowDialog() == true;
 }

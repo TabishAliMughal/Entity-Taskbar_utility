@@ -2,10 +2,10 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using EntityVerticalTaskbar.App.Services;
-using EntityVerticalTaskbar.Core;
+using EntityTaskbar.App.Services;
+using EntityTaskbar.Core;
 
-namespace EntityVerticalTaskbar.App.Views;
+namespace EntityTaskbar.App.Views;
 
 public interface IFeatureSource
 {

@@ -30,10 +30,10 @@ jobs:
           foreach ($a in 'x64','arm64') {
             dotnet publish src/App -c Release -r win-$a --self-contained -p:PublishReadyToRun=true -o artifacts/publish-$a
             if ($LASTEXITCODE -ne 0) { throw "publish $a failed" }
-            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DArch=$a" "/DAppVersion=$v" "/DSourceDir=$PWD\artifacts\publish-$a" "/DOutDir=$PWD\artifacts\out" installer\EntityVerticalTaskbar.iss
+            & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DArch=$a" "/DAppVersion=$v" "/DSourceDir=$PWD\artifacts\publish-$a" "/DOutDir=$PWD\artifacts\out" installer\EntityTaskbar.iss
             if ($LASTEXITCODE -ne 0) { throw "iscc $a failed" }
             New-Item artifacts/publish-$a/portable.flag -ItemType File | Out-Null
-            Compress-Archive -Path "artifacts/publish-$a/*" -DestinationPath "artifacts/out/EntityVerticalTaskbar-$v-$a-portable.zip"
+            Compress-Archive -Path "artifacts/publish-$a/*" -DestinationPath "artifacts/out/EntityTaskbar-$v-$a-portable.zip"
           }
           Get-ChildItem artifacts/out -File | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()) *$($_.Name)" } | Set-Content artifacts/out/SHA256SUMS.txt
       - name: Create draft release
@@ -41,4 +41,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
-        run: gh release create "v$env:VERSION" artifacts/out/* --draft --title "Entity Vertical Taskbar $env:VERSION" --generate-notes
+        run: gh release create "v$env:VERSION" artifacts/out/* --draft --title "Entity Taskbar $env:VERSION" --generate-notes

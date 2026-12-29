@@ -6,11 +6,11 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
-using EntityVerticalTaskbar.App.Interop;
-using EntityVerticalTaskbar.App.Services;
-using EntityVerticalTaskbar.Core;
+using EntityTaskbar.App.Interop;
+using EntityTaskbar.App.Services;
+using EntityTaskbar.Core;
 
-namespace EntityVerticalTaskbar.App.Views;
+namespace EntityTaskbar.App.Views;
 
 /// <summary>
 /// Live previews of one app's windows beside its button. Resting on a preview shows that window full size where it

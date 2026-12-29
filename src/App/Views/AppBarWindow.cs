@@ -9,11 +9,11 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using EntityVerticalTaskbar.App.Interop;
-using EntityVerticalTaskbar.App.Services;
-using EntityVerticalTaskbar.Core;
+using EntityTaskbar.App.Interop;
+using EntityTaskbar.App.Services;
+using EntityTaskbar.Core;
 
-namespace EntityVerticalTaskbar.App.Views;
+namespace EntityTaskbar.App.Views;
 
 /// <summary>A custom taskbar: an appbar registered with SHAppBarMessage on one monitor edge.</summary>
 public sealed class AppBarWindow : Window
@@ -74,7 +74,7 @@ public sealed class AppBarWindow : Window
         // Islands need real gaps (click-through), so the window itself draws no backdrop.
         AllowsTransparency = solid || cfg.Islands;
         Background = Brushes.Transparent;
-        Title = "Entity Vertical Taskbar bar";
+        Title = "Entity Taskbar bar";
         UseLayoutRounding = true; FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI");
         AutomationProperties.SetName(this, $"Taskbar on {mon.Name}");
 

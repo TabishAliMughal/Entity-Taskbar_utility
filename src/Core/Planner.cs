@@ -1,4 +1,4 @@
-namespace EntityVerticalTaskbar.Core;
+namespace EntityTaskbar.Core;
 
 public enum Edge { Left = 0, Top = 1, Right = 2, Bottom = 3 }
 public enum BarKind { Native, Custom, None }

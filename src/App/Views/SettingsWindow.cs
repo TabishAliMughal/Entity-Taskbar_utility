@@ -1,11 +1,11 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using EntityVerticalTaskbar.App.Services;
-using EntityVerticalTaskbar.Core;
+using EntityTaskbar.App.Services;
+using EntityTaskbar.Core;
 using Microsoft.Win32;
 
-namespace EntityVerticalTaskbar.App.Views;
+namespace EntityTaskbar.App.Views;
 
 public sealed class SettingsWindow : Window
 {
@@ -20,7 +20,7 @@ public sealed class SettingsWindow : Window
     public SettingsWindow(Coordinator c)
     {
         _c = c;
-        Title = "Entity Vertical Taskbar"; Width = 1000; Height = 700; MinWidth = 760;
+        Title = "Entity Taskbar"; Width = 1000; Height = 700; MinWidth = 760;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         var dock = new DockPanel();
         _warn.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCautionBrush");
@@ -254,7 +254,7 @@ public sealed class SettingsWindow : Window
             _c.Save(); _c.Engine.ApplyAllManaged(); _c.Apply();
         });
         Header("About", null);
-        _page.Children.Add(new TextBlock { Text = $"Entity Vertical Taskbar {typeof(SettingsWindow).Assembly.GetName().Version} (MIT licence). Settings: {Paths.Settings}", TextWrapping = TextWrapping.Wrap });
+        _page.Children.Add(new TextBlock { Text = $"Entity Taskbar {typeof(SettingsWindow).Assembly.GetName().Version} (MIT licence). Settings: {Paths.Settings}", TextWrapping = TextWrapping.Wrap });
         if (_c.Tools.Count > 0) foreach (var t in _c.Tools) _page.Children.Add(new TextBlock { Text = $"{t.Name} affects: {string.Join(", ", t.AffectedFeatures)}", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
     }
 }
@@ -265,6 +265,6 @@ public static class Autostart
     public static void Set(bool on)
     {
         using var k = Registry.CurrentUser.CreateSubKey(Run);
-        if (on) k.SetValue("EntityVerticalTaskbar", $"\"{Environment.ProcessPath}\" --tray"); else k.DeleteValue("EntityVerticalTaskbar", false);
+        if (on) k.SetValue("EntityTaskbar", $"\"{Environment.ProcessPath}\" --tray"); else k.DeleteValue("EntityTaskbar", false);
     }
 }

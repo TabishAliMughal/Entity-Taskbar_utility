@@ -1,11 +1,11 @@
 using System.Windows;
 using System.Windows.Controls;
-using EntityVerticalTaskbar.App.Interop;
-using EntityVerticalTaskbar.App.Services;
-using EntityVerticalTaskbar.App.Views;
-using EntityVerticalTaskbar.Core;
+using EntityTaskbar.App.Interop;
+using EntityTaskbar.App.Services;
+using EntityTaskbar.App.Views;
+using EntityTaskbar.Core;
 
-namespace EntityVerticalTaskbar.App;
+namespace EntityTaskbar.App;
 
 public partial class App : Application
 {
@@ -21,15 +21,18 @@ public partial class App : Application
         base.OnStartup(e);
         Paths.Init();
         _store = new SettingsStore(Paths.Settings);
-        if (e.Args.Contains("--restore")) { Coordinator.RestoreFromDisk(_store); Shutdown(); return; }
+        if (e.Args.Contains("--restore")) { Migration.FromOldName(); Coordinator.RestoreFromDisk(_store); Shutdown(); return; }
 
         var smoke = e.Args.Contains("--smoke") || e.Args.Contains("--smoke-ui");
         // A smoke run saves its test settings, so it needs its own data folder; it may then run beside the real app.
         if (smoke && Environment.GetEnvironmentVariable("EVT_DATA") is not { Length: > 0 }) { Shutdown(2); return; }
+        // The mutex and message keep the old product name on purpose: an old copy and a new one must see each other.
         _mutex = new Mutex(true, @"Local\EntityCorporation.VerticalTaskbar" + (smoke ? ".Smoke" : ""), out var first);
         if (!first) { Native.PostMessage(0xFFFF, _showMsg, 0, 0); Shutdown(); return; }
 
         ThemeMode = ThemeMode.System;
+        // Only now: while an old copy runs, its files are still changing.
+        Migration.FromOldName();
         var state = RunState.Load();
         var settings = _store.Load();
         // Left over from a killed run: give the native bars back before planning again.
@@ -58,7 +61,7 @@ public partial class App : Application
 
     void FirstRun(AppSettings s)
     {
-        GlassDialog.Show(null, "Entity Vertical Taskbar changes Windows taskbar settings only for options you tick (Let Entity manage this). It remembers the value Windows had before, and every option has Reset. Exiting the app puts your Windows settings back unless you turn that off. Custom bars never touch other apps.", "Welcome");
+        GlassDialog.Show(null, "Entity Taskbar changes Windows taskbar settings only for options you tick (Let Entity manage this). It remembers the value Windows had before, and every option has Reset. Exiting the app puts your Windows settings back unless you turn that off. Custom bars never touch other apps.", "Welcome");
         s.FirstRunDone = true; _coord!.Save();
     }
 
@@ -118,7 +121,7 @@ public partial class App : Application
 
     void BuildTray()
     {
-        _tray = new System.Windows.Forms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Entity Vertical Taskbar", Visible = true };
+        _tray = new System.Windows.Forms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Text = "Entity Taskbar", Visible = true };
         _tray.MouseUp += (_, e) => { if (e.Button == System.Windows.Forms.MouseButtons.Right) TrayMenu().IsOpen = true; };
         _tray.DoubleClick += (_, _) => ShowSettings();
     }

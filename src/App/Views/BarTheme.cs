@@ -4,7 +4,7 @@ using System.Resources;
 using System.Windows;
 using System.Windows.Media;
 
-namespace EntityVerticalTaskbar.App.Views;
+namespace EntityTaskbar.App.Views;
 
 /// <summary>A bar theme is one XAML file in Views/Themes; every file there is picked up by itself.</summary>
 public sealed record BarTheme(int Id, string Name, ResourceDictionary Look)

@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace EntityVerticalTaskbar.App.Interop;
+namespace EntityTaskbar.App.Interop;
 
 /// <summary>Reads the default speaker's volume through Core Audio.</summary>
 static class Audio

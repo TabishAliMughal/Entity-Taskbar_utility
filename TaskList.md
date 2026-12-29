@@ -372,3 +372,7 @@ Status: [x] done, [ ] pending. This is the only task record (never put tasks or 
 ### 51. [ ] 26.12.30: taskbar layout options, islands, tray items, themes, previews, magnification (ecosystem task 218)
 - **Agent:** backend-dotnet
 - **Done when:** every new option is optional and verified on the desktop; local build for the user first, release only after they approve.
+
+### 52. [ ] Rename to Entity Taskbar and own icon (ecosystem tasks 219, 220)
+- **Agent:** backend-dotnet
+- **Done when:** no user-facing old name in the app, installer, CI and docs; settings, pins and autostart carry over; the installer upgrades the old install (not yet run); icon from Branding/logos/taskbar/final.

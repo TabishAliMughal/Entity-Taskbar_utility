@@ -1,4 +1,4 @@
-namespace EntityVerticalTaskbar.Core;
+namespace EntityTaskbar.Core;
 
 public sealed record BarConfig(
     Edge Edge, int Thickness, int Alignment, bool SmallIcons, int IconSize, int Spacing, bool Labels, bool AutoHide,

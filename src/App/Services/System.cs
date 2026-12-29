@@ -1,9 +1,9 @@
 using System.Diagnostics;
-using EntityVerticalTaskbar.App.Interop;
-using EntityVerticalTaskbar.Core;
+using EntityTaskbar.App.Interop;
+using EntityTaskbar.Core;
 using Microsoft.Win32;
 
-namespace EntityVerticalTaskbar.App.Services;
+namespace EntityTaskbar.App.Services;
 
 public sealed class RegistryStore : IRegistryStore
 {
@@ -40,7 +40,7 @@ public static class Paths
     {
         Portable = File.Exists(Path.Combine(AppContext.BaseDirectory, "portable.flag"));
         Data = Environment.GetEnvironmentVariable("EVT_DATA") is { Length: > 0 } o ? o : Portable ? Path.Combine(AppContext.BaseDirectory, "data")
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EntityVerticalTaskbar");
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Core.Rename.Name);
         Directory.CreateDirectory(Data);
     }
 }
@@ -48,6 +48,29 @@ public static class Paths
 public sealed record MonitorInfo(string Id, string Name, nint Handle, RECT Bounds, RECT Work, uint Dpi, bool Primary)
 {
     public double Scale => Dpi / 96.0;
+}
+
+/// <summary>Moves what still carries the old name. Never runs for tests (EVT_DATA).</summary>
+public static class Migration
+{
+    const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    public static void FromOldName()
+    {
+        if (Environment.GetEnvironmentVariable("EVT_DATA") is { Length: > 0 }) return;
+        if (!Paths.Portable)
+        {
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            Core.Rename.CarryOver(Path.Combine(local, Core.Rename.OldName), Paths.Data);
+        }
+        Refusal.Try(() =>
+        {
+            using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Run, true);
+            if (k?.GetValue(Core.Rename.OldName) is null) return;
+            k.SetValue(Core.Rename.Name, $"\"{Environment.ProcessPath}\" --tray");
+            k.DeleteValue(Core.Rename.OldName, false);
+        });
+    }
 }
 
 public static class Displays
