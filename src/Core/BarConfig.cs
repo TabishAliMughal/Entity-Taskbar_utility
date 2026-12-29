@@ -21,8 +21,38 @@ public sealed record BarConfig(
             (uint)V("bar.maxColour"), Bo("bar.useMaxColour"), V("bar.corner"), V("bar.margin"), Bo("bar.allWindows"),
             Bo("bar.start"), Bo("bar.clock"), Bo("bar.showDesktop"), Bo("bar.scroll"), Bo("bar.middleClose"), Bo("bar.hideFullscreen"), Bo("bar.moveButtons"),
             Bo("bar.thumbnails"), Bo("bar.pinned"), p is null ? "" : string.Join("|", p.Pinned), Bo("bar.hotkeys"), (DoubleClickAction)V("bar.dblClick"), Bo("bar.iconAnim"))
-        { ColourSet = p is not null && p.Features.TryGetValue("bar.colour", out var c) && c is { Managed: true, Value: int } };
+        {
+            ColourSet = p is not null && p.Features.TryGetValue("bar.colour", out var c) && c is { Managed: true, Value: int },
+            Reserve = Bo("bar.reserve"), Group = Bo("bar.group"), Divider = Bo("bar.divider"), LabelSize = V("bar.labelSize"),
+            Search = Bo("bar.search"), TaskManager = Bo("bar.taskManager"), Downloads = Bo("bar.downloads"), RecycleBin = Bo("bar.recycle"),
+            Seconds = Bo("bar.seconds"), Battery = Bo("bar.battery"), Network = Bo("bar.network"),
+            QuickSettings = Bo("bar.quickSettings"), Notifications = Bo("bar.notifications"), WheelVolume = Bo("bar.wheelVolume"),
+            HideCovered = Bo("bar.hideCovered"), ShowDelay = V("bar.showDelay"), HideDelay = V("bar.hideDelay"),
+            Magnify = V("bar.magnify"), AnimSpeed = V("bar.animSpeed"), Attention = Bo("bar.attention"), PreviewSize = V("bar.previewSize"),
+        };
     }
+
+    public bool Reserve { get; init; }
+    public bool Group { get; init; }
+    public bool Divider { get; init; }
+    public int LabelSize { get; init; }
+    public bool Search { get; init; }
+    public bool TaskManager { get; init; }
+    public bool Downloads { get; init; }
+    public bool RecycleBin { get; init; }
+    public bool Seconds { get; init; }
+    public bool Battery { get; init; }
+    public bool Network { get; init; }
+    public bool QuickSettings { get; init; }
+    public bool Notifications { get; init; }
+    public bool WheelVolume { get; init; }
+    public bool HideCovered { get; init; }
+    public int ShowDelay { get; init; }
+    public int HideDelay { get; init; }
+    public int Magnify { get; init; }
+    public int AnimSpeed { get; init; }
+    public bool Attention { get; init; }
+    public int PreviewSize { get; init; }
 
     /// <summary>False while the colour follows the Windows theme.</summary>
     public bool ColourSet { get; init; }

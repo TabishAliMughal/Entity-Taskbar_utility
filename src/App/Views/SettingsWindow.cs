@@ -129,7 +129,7 @@ public sealed class SettingsWindow : Window
         var ident = new Button { Content = "Identify this monitor", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(8, 2, 8, 2) };
         ident.Click += (_, _) => Identify(id);
         _page.Children.Add(ident);
-        foreach (var g in new[] { FeatureTable.GTint, FeatureTable.GCustom })
+        foreach (var g in new[] { FeatureTable.GTint, FeatureTable.GCustom, FeatureTable.GApps, FeatureTable.GStatus, FeatureTable.GMotion })
         {
             var feats = FeatureTable.All.Where(f => f.Group == g && Match(f)).ToList();
             if (feats.Count == 0) continue;

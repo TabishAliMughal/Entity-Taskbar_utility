@@ -34,7 +34,7 @@ public sealed class ThumbnailPopup : Window
     }
 
     /// <summary>Shows the popup for a source window; pixels are DWM-composited and never read by this process.</summary>
-    public bool ShowFor(nint source, Edge edge, RECT button, RECT monitor, string title)
+    public bool ShowFor(nint source, Edge edge, RECT button, RECT monitor, string title, double size = 1)
     {
         Hide2();
         _title.Text = title;
@@ -44,7 +44,7 @@ public sealed class ThumbnailPopup : Window
         if (hr != 0) { Status = $"register failed 0x{hr:X8}"; _thumb = 0; return false; }
         NativeEx.DwmQueryThumbnailSourceSize(_thumb, out var sz);
         SourceSize = (sz.cx, sz.cy);
-        (_w, _h) = ThumbnailMath.Fit(sz.cx, sz.cy, MaxW, MaxH);
+        (_w, _h) = ThumbnailMath.Fit(sz.cx, sz.cy, (int)(MaxW * size), (int)(MaxH * size));
         var scale = VisualTreeHelper.GetDpi(this).DpiScaleY;
         int pad = (int)(8 * scale), head = (int)(26 * scale);
         var (x, y) = ThumbnailMath.Place(edge, (button.Left, button.Top, button.Right, button.Bottom), (_w + 2 * pad, _h + 2 * pad + head), (monitor.Left, monitor.Top, monitor.Right, monitor.Bottom));
@@ -58,7 +58,9 @@ public sealed class ThumbnailPopup : Window
     public void Hide2()
     {
         if (_thumb != 0) { NativeEx.DwmUnregisterThumbnail(_thumb); _thumb = 0; }
-        if (IsVisible) Hide();
+        // Shown with SetWindowPos, so WPF's IsVisible stays false and Hide() would not reach it.
+        var h = new WindowInteropHelper(this).Handle;
+        if (h != 0) Native.ShowWindow(h, 0);
     }
 
     protected override void OnClosed(EventArgs e) { Hide2(); base.OnClosed(e); }

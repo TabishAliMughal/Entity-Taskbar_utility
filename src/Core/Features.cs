@@ -21,7 +21,8 @@ public static class FeatureTable
     const string Start = Adv;
 
     public const string GTaskbarItems = "Taskbar items", GTray = "System tray", GBehaviour = "Taskbar behaviours",
-        GColour = "Colour and transparency", GStart = "Start menu", GCustom = "Custom bar", GTint = "Native bar tint";
+        GColour = "Colour and transparency", GStart = "Start menu", GCustom = "Custom bar", GTint = "Native bar tint",
+        GApps = "Custom bar: apps and buttons", GStatus = "Custom bar: clock and status", GMotion = "Custom bar: auto-hide and motion";
 
     static Choice[] C(params (int, string)[] v) => v.Select(x => new Choice(x.Item1, x.Item2)).ToArray();
     static readonly Choice[] Glom = C((0, "Always combine"), (1, "When taskbar is full"), (2, "Never combine"));
@@ -30,8 +31,8 @@ public static class FeatureTable
         => new(id, g, t, Scope.Global, ValueKind.Bool, Mechanism.Registry, def, path, name, null, ok, 0, 1, note, theme);
     static FeatureDef E(string id, string g, string t, string path, string name, int def, Choice[] ch, bool ok = false, string? note = null)
         => new(id, g, t, Scope.Global, ValueKind.Enum, Mechanism.Registry, def, path, name, ch, ok, Note: note);
-    static FeatureDef Bar(string id, string t, ValueKind k, int def, int min = 0, int max = 1, Choice[]? ch = null)
-        => new(id, GCustom, t, Scope.CustomBarOnly, k, Mechanism.CustomBar, def, Choices: ch, Verified: true, Min: min, Max: max);
+    static FeatureDef Bar(string id, string t, ValueKind k, int def, int min = 0, int max = 1, Choice[]? ch = null, string group = GCustom)
+        => new(id, group, t, Scope.CustomBarOnly, k, Mechanism.CustomBar, def, Choices: ch, Verified: true, Min: min, Max: max);
 
     public static readonly Choice[] Edges = C((3, "Bottom"), (1, "Top"), (0, "Left"), (2, "Right"));
 
@@ -103,6 +104,30 @@ public static class FeatureTable
         Bar("bar.dblClick", "Double-click empty space", ValueKind.Enum, 0, ch: C((0, "Nothing"), (1, "Show desktop"), (2, "Task Manager"), (3, "Open Start"))),
         Bar("bar.iconAnim", "Animate icons (slide and fade in)", ValueKind.Bool, 0),
         Bar("bar.moveButtons", "Move-to-monitor in the button menu", ValueKind.Bool, 1),
+        Bar("bar.reserve", "Keep maximised windows clear of the bar", ValueKind.Bool, 1),
+
+        Bar("bar.group", "Combine windows of the same app", ValueKind.Bool, 1, group: GApps),
+        Bar("bar.divider", "Line between pinned and other apps", ValueKind.Bool, 0, group: GApps),
+        Bar("bar.labelSize", "Label text size", ValueKind.Int, 12, 9, 18, group: GApps),
+        Bar("bar.search", "Search button", ValueKind.Bool, 0, group: GApps),
+        Bar("bar.taskManager", "Task Manager button", ValueKind.Bool, 0, group: GApps),
+        Bar("bar.downloads", "Downloads button", ValueKind.Bool, 0, group: GApps),
+        Bar("bar.recycle", "Recycle Bin button", ValueKind.Bool, 0, group: GApps),
+
+        Bar("bar.seconds", "Seconds in the clock", ValueKind.Bool, 0, group: GStatus),
+        Bar("bar.battery", "Battery level", ValueKind.Bool, 0, group: GStatus),
+        Bar("bar.network", "Network speed", ValueKind.Bool, 0, group: GStatus),
+        Bar("bar.quickSettings", "Quick settings button", ValueKind.Bool, 0, group: GStatus),
+        Bar("bar.notifications", "Notifications button", ValueKind.Bool, 0, group: GStatus),
+        Bar("bar.wheelVolume", "Mouse wheel over the clock changes volume", ValueKind.Bool, 0, group: GStatus),
+
+        Bar("bar.hideCovered", "Auto-hide only when a window covers the bar", ValueKind.Bool, 0, group: GMotion),
+        Bar("bar.showDelay", "Delay before the hidden bar appears (ms)", ValueKind.Int, 0, 0, 1000, group: GMotion),
+        Bar("bar.hideDelay", "Delay before the bar hides (ms)", ValueKind.Int, 0, 0, 3000, group: GMotion),
+        Bar("bar.magnify", "Zoom under the pointer", ValueKind.Enum, 1, ch: C((0, "Off"), (1, "Subtle"), (2, "Strong")), group: GMotion),
+        Bar("bar.animSpeed", "Animation speed (%)", ValueKind.Int, 100, 25, 200, group: GMotion),
+        Bar("bar.attention", "Bounce an app that wants attention", ValueKind.Bool, 0, group: GMotion),
+        Bar("bar.previewSize", "Hover thumbnail size (%)", ValueKind.Int, 100, 60, 200, group: GMotion),
     };
 
     public static FeatureDef Get(string id) => All.First(f => f.Id == id);

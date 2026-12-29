@@ -363,3 +363,7 @@ Status: [x] done, [ ] pending. This is the only task record (never put tasks or 
 - **Agent:** backend-dotnet
 - **Done when:** calls into other apps' windows cannot block the bar, and repeated `--smoke` runs all exit by themselves.
 - **Status (2026-12-28):** Icon requests time out, window show/move calls are asynchronous, `--smoke` requires `EVT_DATA` and can run beside the installed app. Smoke results: see `docs/smoke-result.md`.
+
+### 50. [ ] 26.12.29: Rusty Files dock options and combined app windows (ecosystem task 217)
+- **Agent:** backend-dotnet
+- **Done when:** the Rusty Files dock options our bar can sensibly support are added with tests, windows of one app combine into one button (setting, on by default), and 26.12.29 is published from the release workflow.

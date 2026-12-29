@@ -35,7 +35,11 @@ public sealed class AppBarWindow : Window
     readonly DispatcherTimer _hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     readonly HashSet<nint> _seen = [];
     readonly Dictionary<string, ImageSource?> _pinIcons = new(StringComparer.OrdinalIgnoreCase);
-    List<LayoutEntry> _slots = [];
+    List<BarSlot> _slots = [];
+    readonly HideDelayer _delayer = new();
+    readonly TextBlock _status = new() { FontSize = 11, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+    readonly DispatcherTimer _statusTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    long _netBytes = -1;
     TrackedWindow? _hoverWin; FrameworkElement? _hoverBtn;
     int _hotkeyCount;
     bool _registered, _autoHide, _hidden, _fullscreen;
@@ -67,6 +71,7 @@ public sealed class AppBarWindow : Window
         Content = _root;
         SetForeground(false);
         _clock.Foreground = _fg;
+        _status.Foreground = _fg;
         BuildContent();
         _hoverTimer.Tick += (_, _) => ShowHover();
         _root.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 2 && !OnButton(e.OriginalSource as DependencyObject)) DoubleClick(); };
@@ -114,8 +119,33 @@ public sealed class AppBarWindow : Window
             var cb = Tile(_clock, "Clock", vertical ? Math.Max(_cfg.Thickness - 6, 20) : double.NaN);
             cb.ToolTip = "Calendar";
             cb.Click += (_, _) => Key(0x5B, 0x44 /*D*/, 0xA4);
+            cb.MouseWheel += (_, e) => { if (_cfg.WheelVolume) { Key(e.Delta > 0 ? (byte)0xAF : (byte)0xAE); e.Handled = true; } };
             end.Children.Insert(0, cb);
+            if (_cfg.Seconds) _clockTimer.Interval = TimeSpan.FromSeconds(1);
             UpdateClock(); _clockTimer.Tick += (_, _) => UpdateClock(); _clockTimer.Start();
+        }
+        var at = 0;
+        void Extra(bool on, string glyph, string name, Action click)
+        {
+            if (!on) return;
+            var symbol = Glass.Symbol(glyph, Math.Min(18, Cell * 0.5));
+            symbol.Foreground = _fg;
+            var t = Tile(symbol, name);
+            t.ToolTip = name;
+            t.Click += (_, _) => click();
+            end.Children.Insert(at++, t);
+        }
+        Extra(_cfg.Search, "\uE721", "Search", () => Key(0x5B, 0x53));
+        Extra(_cfg.TaskManager, "\uE9D9", "Task Manager", () => Key(0x11, 0x10, 0x1B));
+        Extra(_cfg.Downloads, "\uE896", "Downloads", () => Launch("explorer.exe", "shell:Downloads"));
+        Extra(_cfg.RecycleBin, "\uE74D", "Recycle Bin", () => Launch("explorer.exe", "shell:RecycleBinFolder"));
+        Extra(_cfg.QuickSettings, "\uE9E9", "Quick settings", () => Key(0x5B, 0x41));
+        Extra(_cfg.Notifications, "\uEA8F", "Notifications", () => Key(0x5B, 0x4E));
+        if (_cfg.Battery || _cfg.Network)
+        {
+            _status.Margin = vertical ? new Thickness(0, 4, 0, 4) : new Thickness(6, 0, 6, 0);
+            end.Children.Insert(at, _status);
+            UpdateStatus(); _statusTimer.Tick += (_, _) => UpdateStatus(); _statusTimer.Start();
         }
         dock.Children.Add(end);
         FrameworkElement tasks = _buttons;
@@ -246,7 +276,7 @@ public sealed class AppBarWindow : Window
     {
         var gap = _cfg.Spacing / 2.0;
         var b = new Button { Content = content, Width = width ?? Cell, Height = Cell, Focusable = false, Margin = _cfg.Vertical ? new Thickness(0, gap, 0, gap) : new Thickness(gap, 0, gap, 0) };
-        Glass.BarButton(b, _fg);
+        Glass.BarButton(b, _fg, _cfg.Magnify switch { 0 => 1, 2 => 1.3, _ => 1.15 }, _cfg.AnimSpeed / 100.0);
         AutomationProperties.SetName(b, name);
         return b;
     }
@@ -258,7 +288,7 @@ public sealed class AppBarWindow : Window
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(image);
-        if (label is not null) row.Children.Add(new TextBlock { Text = label, FontSize = 12, MaxWidth = 140, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = _fg, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        if (label is not null) row.Children.Add(new TextBlock { Text = label, FontSize = _cfg.LabelSize, MaxWidth = 140, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = _fg, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
         var g = new Grid { Height = Cell, MinWidth = Cell };
         if (label is null) g.Width = Cell; else row.Margin = new Thickness(10, 0, 10, 0);
         g.Children.Add(row);
@@ -273,7 +303,35 @@ public sealed class AppBarWindow : Window
         return g;
     }
 
-    void UpdateClock() => _clock.Text = _cfg.Vertical ? DateTime.Now.ToString("HH:mm") + "\n" + DateTime.Now.ToString("d/M") : DateTime.Now.ToString("t") + "\n" + DateTime.Now.ToString("d");
+    void UpdateClock()
+    {
+        var now = DateTime.Now;
+        // A narrow vertical bar has no room for seconds beside the minutes, so they get their own line.
+        _clock.Text = _cfg.Vertical
+            ? now.ToString("HH:mm") + (_cfg.Seconds ? "\n" + now.ToString(":ss") : "") + "\n" + now.ToString("d/M")
+            : now.ToString(_cfg.Seconds ? "T" : "t") + "\n" + now.ToString("d");
+    }
+
+    void UpdateStatus()
+    {
+        var lines = new List<string>();
+        if (_cfg.Battery)
+        {
+            var power = System.Windows.Forms.SystemInformation.PowerStatus;
+            if (!power.BatteryChargeStatus.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) && power.BatteryLifePercent <= 1)
+                lines.Add($"{power.BatteryLifePercent:P0}{(power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online ? "+" : "")}");
+        }
+        if (_cfg.Network)
+        {
+            var total = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up && n.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
+                .Select(n => n.GetIPStatistics()).Sum(s => s.BytesReceived + s.BytesSent);
+            lines.Add(NetSpeed.Format(_netBytes < 0 ? 0 : Math.Max(0, total - _netBytes) / 2));
+            _netBytes = total;
+        }
+        _status.Text = string.Join("\n", lines);
+        System.Windows.Automation.AutomationProperties.SetName(_status, "Status " + string.Join(", ", lines));
+    }
 
     IEnumerable<TrackedWindow> Mine => _tracker.Windows.Where(w => _cfg.AllWindows || w.Monitor == _mon.Handle);
 
@@ -283,14 +341,17 @@ public sealed class AppBarWindow : Window
         var maximised = _tracker.Windows.Any(w => w.Monitor == _mon.Handle && !w.Minimized && Native.IsZoomed(w.Hwnd));
         _root.Background = Fill(maximised);
         SetForeground(maximised);
-        _slots = _cfg.PinnedPaths.Count > 0
-            ? PinnedLayout.Merge(_cfg.PinnedPaths, mine.Select(w => new RunningApp(w.Hwnd, w.ExePath)).ToList())
-            : mine.Select(w => new LayoutEntry(null, w.Hwnd)).ToList();
+        var entries = PinnedLayout.Merge(_cfg.PinnedPaths, mine.Select(w => new RunningApp(w.Hwnd, w.ExePath)).ToList());
+        _slots = Grouping.Combine(entries, id => Grouping.KeyFor(mine.First(x => x.Hwnd == (nint)id).ExePath), _cfg.Group);
         _buttons.Children.Clear();
-        foreach (var e in _slots)
+        var pinned = false;
+        foreach (var s in _slots)
         {
-            var w = e.WindowId is long id ? mine.First(x => x.Hwnd == (nint)id) : null;
-            _buttons.Children.Add(w is not null ? MakeButton(w) : MakeLauncher(e.PinnedPath!));
+            if (_cfg.Divider && pinned && s.PinnedPath is null)
+                _buttons.Children.Add(new Border { Background = _fg, Opacity = 0.3, Width = _cfg.Vertical ? 20 : 1, Height = _cfg.Vertical ? 1 : 20, Margin = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            pinned = s.PinnedPath is not null;
+            var windows = s.Windows.Select(id => mine.First(x => x.Hwnd == (nint)id)).ToList();
+            _buttons.Children.Add(windows.Count > 0 ? MakeButton(windows) : MakeLauncher(s.PinnedPath!));
         }
         _seen.Clear(); foreach (var w in mine) _seen.Add(w.Hwnd);
     }
@@ -317,42 +378,100 @@ public sealed class AppBarWindow : Window
         return b;
     }
 
-    static void Launch(string path)
+    static void Launch(string path, string arguments = "")
     {
-        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }); }
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path, arguments) { UseShellExecute = true }); }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or FileNotFoundException) { }
     }
 
-    UIElement MakeButton(TrackedWindow w)
+    UIElement MakeButton(IReadOnlyList<TrackedWindow> windows)
     {
+        var w = windows.FirstOrDefault(x => x.Active) ?? windows[0];
+        var count = windows.Count;
+        var active = w.Active;
         var label = _cfg.Labels && !_cfg.Vertical ? w.Title : null;
-        var mark = w.Active ? Accent : new SolidColorBrush(Color.FromArgb((byte)(w.Minimized ? 0x50 : 0x90), _fg.Color.R, _fg.Color.G, _fg.Color.B));
-        var b = Tile(Art(w.Icon, label, w.Active ? 16 : 6, mark), w.Title, label is null ? Cell : double.NaN);
+        var mark = active ? Accent : new SolidColorBrush(Color.FromArgb((byte)(windows.All(x => x.Minimized) ? 0x50 : 0x90), _fg.Color.R, _fg.Color.G, _fg.Color.B));
+        var art = Art(w.Icon, label, active ? 16 : count > 1 ? 12 : 6, mark);
+        if (count > 1) art.Children.Add(Badge(count));
+        var titles = string.Join("\n", windows.Select(x => x.Title));
+        var b = Tile(art, count > 1 ? $"{AppName(w)}, {count} windows" : w.Title, label is null ? Cell : double.NaN);
         // With previews on, the preview carries the title.
-        b.ToolTip = _cfg.Thumbnails ? null : w.Title;
-        if (w.Flashing) b.Background = _look.HighContrast ? SystemColors.HighlightBrush : Brushes.DarkOrange;
-        else if (w.Active)
+        b.ToolTip = count > 1 ? titles : _cfg.Thumbnails ? null : w.Title;
+        if (windows.Any(x => x.Flashing))
+        {
+            b.Background = _look.HighContrast ? SystemColors.HighlightBrush : Brushes.DarkOrange;
+            if (_cfg.Attention && _look.Motion) Bounce(b);
+        }
+        else if (active)
         {
             b.Background = new SolidColorBrush(Color.FromArgb(0x1C, _fg.Color.R, _fg.Color.G, _fg.Color.B));
             b.BorderBrush = _line; b.BorderThickness = new Thickness(1);
         }
-        b.Click += (_, _) => WindowTracker.Activate(w);
+        if (count > 1) b.Click += (_, _) => Pick(windows);
+        else b.Click += (_, _) => WindowTracker.Activate(w);
         b.MouseDown += (_, e) => { if (e.ChangedButton == MouseButton.Middle && _cfg.MiddleClose) WindowTracker.Close(w); };
         var menu = NewMenu();
-        menu.Items.Add(Item("Restore / activate", () => WindowTracker.Activate(w), "\uE923"));
-        menu.Items.Add(Item("Close window", () => WindowTracker.Close(w), "\uE8BB"));
+        if (count > 1)
+        {
+            foreach (var x in windows) menu.Items.Add(WindowItem(x));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item($"Close all {count} windows", () => { foreach (var x in windows) WindowTracker.Close(x); }, "\uE8BB"));
+        }
+        else
+        {
+            menu.Items.Add(Item("Restore / activate", () => WindowTracker.Activate(w), "\uE923"));
+            menu.Items.Add(Item("Close window", () => WindowTracker.Close(w), "\uE8BB"));
+        }
         if (_cfg.MoveButtons)
             foreach (var m in _all.Where(m => m.Handle != _mon.Handle))
             {
                 var mv = new MenuItem { Header = $"Move to {m.Name.TrimStart('\\', '.')}" };
-                mv.Click += (_, _) => MoveTo(w, m);
+                mv.Click += (_, _) => { foreach (var x in windows) MoveTo(x, m); };
                 menu.Items.Add(mv);
             }
         b.ContextMenu = menu;
-        b.MouseEnter += (_, _) => { if (_cfg.Thumbnails) { _hoverWin = w; _hoverBtn = b; _hoverTimer.Stop(); _hoverTimer.Start(); } };
+        b.MouseEnter += (_, _) => { if (_cfg.Thumbnails && count == 1) { _hoverWin = w; _hoverBtn = b; _hoverTimer.Stop(); _hoverTimer.Start(); } };
         b.MouseLeave += (_, _) => { _hoverTimer.Stop(); _pop.Hide2(); };
-        if (_cfg.IconAnim && !_seen.Contains(w.Hwnd)) Animate(b);
+        if (_cfg.IconAnim && windows.All(x => !_seen.Contains(x.Hwnd))) Animate(b);
         return b;
+    }
+
+    static string AppName(TrackedWindow w) => w.ExePath is null ? w.Title : Path.GetFileNameWithoutExtension(w.ExePath);
+
+    Border Badge(int count) => new()
+    {
+        Background = _look.HighContrast ? SystemColors.HighlightBrush : new SolidColorBrush(SystemColors.AccentColorDark1),
+        CornerRadius = new CornerRadius(7), MinWidth = 14, Height = 14, Padding = new Thickness(3, 0, 3, 0),
+        HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
+        Child = new TextBlock { Text = count.ToString(), FontSize = 9, Foreground = _look.HighContrast ? SystemColors.HighlightTextBrush : Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+    };
+
+    MenuItem WindowItem(TrackedWindow w)
+    {
+        // A header given as text would read "_" as an access key.
+        var item = new MenuItem { Header = new TextBlock { Text = w.Title, MaxWidth = 320, TextTrimming = TextTrimming.CharacterEllipsis }, Icon = new Image { Source = w.Icon, Width = 16, Height = 16 }, IsChecked = w.Active };
+        System.Windows.Automation.AutomationProperties.SetName(item, w.Title);
+        item.Click += (_, _) => { if (!w.Active || w.Minimized) WindowTracker.Activate(w); };
+        return item;
+    }
+
+    ContextMenu Pick(IReadOnlyList<TrackedWindow> windows)
+    {
+        var menu = NewMenu();
+        foreach (var w in windows) menu.Items.Add(WindowItem(w));
+        // At the pointer, not against the button: the bar replaces its buttons whenever a title changes.
+        menu.Placement = PlacementMode.MousePoint;
+        menu.IsOpen = true;
+        return menu;
+    }
+
+    void Bounce(FrameworkElement b)
+    {
+        var t = new TranslateTransform();
+        b.RenderTransform = t;
+        var away = _cfg.Edge is Edge.Left or Edge.Top ? 6 : -6;
+        var hop = new DoubleAnimation(0, away, TimeSpan.FromMilliseconds(220.0 * 100 / _cfg.AnimSpeed)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(3), EasingFunction = new SineEase() };
+        t.BeginAnimation(_cfg.Vertical ? TranslateTransform.XProperty : TranslateTransform.YProperty, hop);
     }
 
     void Animate(FrameworkElement b)
@@ -360,7 +479,7 @@ public sealed class AppBarWindow : Window
         var slide = _cfg.Edge switch { Edge.Bottom => (0.0, 14.0), Edge.Top => (0.0, -14.0), Edge.Left => (-14.0, 0.0), _ => (14.0, 0.0) };
         var t = new TranslateTransform(slide.Item1, slide.Item2);
         b.RenderTransform = t; b.Opacity = 0;
-        var d = Glass.Mid;
+        Duration d = Glass.Mid.TimeSpan * (100.0 / _cfg.AnimSpeed);
         b.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, d));
         t.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(slide.Item1, 0, d) { EasingFunction = new CubicEase() });
         t.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(slide.Item2, 0, d) { EasingFunction = new CubicEase() });
@@ -376,15 +495,18 @@ public sealed class AppBarWindow : Window
         // Measured from the bar, so the preview floats clear of it.
         Native.GetWindowRect(_src!.Handle, out var bar);
         if (_cfg.Vertical) { r.Left = bar.Left; r.Right = bar.Right; } else { r.Top = bar.Top; r.Bottom = bar.Bottom; }
-        _pop.ShowFor(_hoverWin.Hwnd, _cfg.Edge, r, _mon.Bounds, _hoverWin.Title);
+        _pop.ShowFor(_hoverWin.Hwnd, _cfg.Edge, r, _mon.Bounds, _hoverWin.Title, _cfg.PreviewSize / 100.0);
     }
 
     void ActivateSlot(int index)
     {
         if (index >= _slots.Count) return;
-        var e = _slots[index];
-        if (e.WindowId is long id) { var w = _tracker.Windows.FirstOrDefault(x => x.Hwnd == (nint)id); if (w is not null) WindowTracker.Activate(w); }
-        else Launch(e.PinnedPath!);
+        var s = _slots[index];
+        if (s.Windows.Count == 0) { Launch(s.PinnedPath!); return; }
+        var active = _tracker.Windows.FirstOrDefault(x => x.Active);
+        var id = Grouping.Next(s.Windows, active is null ? null : (long)active.Hwnd);
+        var w = _tracker.Windows.FirstOrDefault(x => x.Hwnd == (nint)id);
+        if (w is not null) WindowTracker.Activate(w);
     }
 
     void RegisterHotkeys(nint h)
@@ -413,6 +535,7 @@ public sealed class AppBarWindow : Window
     public IEnumerable<string> SelfTest()
     {
         yield return $"hotkeys={_hotkeyCount}/9 (enabled={_cfg.Hotkeys})";
+        yield return $"buttons={_slots.Count} windows={_slots.Sum(s => s.Windows.Count)} combined={_slots.Count(s => s.Windows.Count > 1)} status='{_status.Text.ReplaceLineEndings(" ")}'";
         yield return $"pinned slots={_slots.Count(s => s.PinnedPath is not null)} icons={_cfg.PinnedPaths.Count(p => PinIcon(p) is not null)}/{_cfg.PinnedPaths.Count}";
         yield return $"doubleclick={_cfg.DoubleClick} iconAnim={_cfg.IconAnim}";
         Native.GetWindowRect(_src!.Handle, out var wr);
@@ -425,6 +548,16 @@ public sealed class AppBarWindow : Window
         var ok = _pop.ShowFor(w.Hwnd, _cfg.Edge, _shown, _mon.Bounds, w.Title);
         yield return $"thumbnail={(ok ? "ok" : _pop.Status)} source={_pop.SourceSize.W}x{_pop.SourceSize.H}";
         _pop.Hide2();
+    }
+
+    /// <summary>Smoke-test probe: opens the window list of the first combined button and leaves it open.</summary>
+    public string PickerTest()
+    {
+        var group = _buttons.Children.OfType<Button>().FirstOrDefault(b => System.Windows.Automation.AutomationProperties.GetName(b).EndsWith(" windows", StringComparison.Ordinal));
+        if (group is null) return "picker=no combined button";
+        var slot = _slots.First(s => s.Windows.Count > 1);
+        var picker = Pick(slot.Windows.Select(id => _tracker.Windows.First(x => x.Hwnd == (nint)id)).ToList());
+        return $"picker={(picker.IsOpen ? "opens" : "closed")} items={picker.Items.Count}";
     }
 
     static void MoveTo(TrackedWindow w, MonitorInfo m)
@@ -511,7 +644,7 @@ public sealed class AppBarWindow : Window
         var abd = Data(h);
         abd.rc = _mon.Bounds;
         abd.rc = Sized(abd.rc, Thickness);
-        if (!_autoHide)
+        if (!_autoHide && _cfg.Reserve)
         {
             Native.SHAppBarMessage(Native.ABM_QUERYPOS, ref abd);
             abd.rc = Sized(abd.rc, Thickness);
@@ -535,9 +668,18 @@ public sealed class AppBarWindow : Window
         if (_menus > 0 || _dragThickness is not null) return;
         var p = System.Windows.Forms.Control.MousePosition;
         var inside = p.X >= _shown.Left && p.X < _shown.Right && p.Y >= _shown.Top && p.Y < _shown.Bottom;
-        if (inside == !_hidden) return;
-        _hidden = !inside; SetPos();
+        var want = !inside && (!_cfg.HideCovered || Covered());
+        var next = _delayer.Next(_hidden, want, Environment.TickCount64, _cfg.ShowDelay, _cfg.HideDelay);
+        if (next == _hidden) return;
+        _hidden = next; SetPos();
     }
+
+    bool Covered() => _tracker.Windows.Any(w =>
+    {
+        if (w.Monitor != _mon.Handle || Native.IsIconic(w.Hwnd)) return false;
+        Native.GetWindowRect(w.Hwnd, out var r);
+        return r.Left < _shown.Right && r.Right > _shown.Left && r.Top < _shown.Bottom && r.Bottom > _shown.Top;
+    });
 
     nint Hook(nint hwnd, int msg, nint w, nint l, ref bool handled)
     {
@@ -559,7 +701,7 @@ public sealed class AppBarWindow : Window
 
     public void Unregister()
     {
-        _clockTimer.Stop(); _hideTimer.Stop(); _hoverTimer.Stop(); _pop.Close();
+        _clockTimer.Stop(); _statusTimer.Stop(); _hideTimer.Stop(); _hoverTimer.Stop(); _pop.Close();
         if (_src is not null) for (var d = 1; d <= 9; d++) NativeEx.UnregisterHotKey(_src.Handle, 100 + d);
         _tracker.Changed -= Rebuild;
         if (_registered && _src is not null)

@@ -86,13 +86,14 @@ static class Glass
         b.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
     }
 
-    public static void BarButton(Button b, Brush foreground)
+    public static void BarButton(Button b, Brush foreground, double zoom = 1.15, double speed = 1)
     {
         b.SetResourceReference(FrameworkElement.StyleProperty, "BarButton");
         b.Foreground = foreground;
         void Animate(double fill, double scale)
         {
-            if (b.Template?.FindName("hover", b) is UIElement h) h.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(fill, Fast));
+            Duration time = Fast.TimeSpan / speed;
+            if (b.Template?.FindName("hover", b) is UIElement h) h.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(fill, time));
             if (b.Template?.FindName("art", b) is UIElement { RenderTransform: ScaleTransform { IsFrozen: false } t })
             {
                 // Animation effects off: highlight only, no zoom.
@@ -100,17 +101,15 @@ static class Glass
                 // Long buttons (labels, clock) grow less, or they would leave the bar.
                 else if (b.ActualWidth > b.ActualHeight * 1.6) scale = 1 + (scale - 1) / 4;
                 var ease = new CubicEase();
-                t.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(scale, Fast) { EasingFunction = ease });
-                t.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(scale, Fast) { EasingFunction = ease });
+                t.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(scale, time) { EasingFunction = ease });
+                t.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(scale, time) { EasingFunction = ease });
             }
         }
-        b.MouseEnter += (_, _) => Animate(0.09, Zoom);
+        b.MouseEnter += (_, _) => Animate(0.09, zoom);
         b.MouseLeave += (_, _) => Animate(0, 1);
-        b.PreviewMouseDown += (_, _) => Animate(0.06, 0.95);
-        b.PreviewMouseUp += (_, _) => Animate(0.09, Zoom);
+        b.PreviewMouseDown += (_, _) => Animate(0.06, zoom > 1 ? 0.95 : 1);
+        b.PreviewMouseUp += (_, _) => Animate(0.09, zoom);
     }
-
-    public const double Zoom = 1.15;
 
     public static TextBlock Symbol(string glyph, double size = 16) =>
         new() { Text = glyph, FontSize = size, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets") };

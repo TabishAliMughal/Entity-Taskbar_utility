@@ -23,6 +23,65 @@ public static class PinnedLayout
     }
 }
 
+/// <summary>One button on the bar: a pinned launcher (no windows) or one or more windows of an app.</summary>
+public sealed record BarSlot(string? PinnedPath, IReadOnlyList<long> Windows);
+
+public static class Grouping
+{
+    /// <summary>Puts entries with the same app key in one slot, at the place of the first. A null key never combines.</summary>
+    public static List<BarSlot> Combine(IReadOnlyList<LayoutEntry> entries, Func<long, string?> keyOf, bool combine)
+    {
+        var slots = new List<BarSlot>();
+        var byKey = new Dictionary<string, List<long>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var e in entries)
+        {
+            if (e.WindowId is not long id) { slots.Add(new(e.PinnedPath, [])); continue; }
+            var key = combine ? keyOf(id) : null;
+            if (key is not null && byKey.TryGetValue(key, out var list)) { list.Add(id); continue; }
+            var windows = new List<long> { id };
+            if (key is not null) byKey[key] = windows;
+            slots.Add(new(e.PinnedPath, windows));
+        }
+        return slots;
+    }
+
+    /// <summary>The app identity of a window. Store apps all share one host process, so they stay separate.</summary>
+    public static string? KeyFor(string? exePath) =>
+        exePath is null || exePath.EndsWith(@"\ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase) ? null : exePath;
+
+    /// <summary>Which window a keyboard activation goes to: the one after the active one, else the first.</summary>
+    public static long Next(IReadOnlyList<long> windows, long? active)
+    {
+        var i = active is long a ? windows.ToList().IndexOf(a) : -1;
+        return windows[(i + 1) % windows.Count];
+    }
+}
+
+/// <summary>Auto-hide with a delay each way: the state changes only after the wish has held for that long.</summary>
+public sealed class HideDelayer
+{
+    long? _since;
+
+    public bool Next(bool hidden, bool wantHidden, long nowMs, int showDelay, int hideDelay)
+    {
+        if (wantHidden == hidden) { _since = null; return hidden; }
+        _since ??= nowMs;
+        if (nowMs - _since < (hidden ? showDelay : hideDelay)) return hidden;
+        _since = null;
+        return wantHidden;
+    }
+}
+
+public static class NetSpeed
+{
+    public static string Format(long bytesPerSecond) => bytesPerSecond switch
+    {
+        < 1024 => "0K",
+        < 1000 * 1024 => $"{bytesPerSecond / 1024}K",
+        _ => (bytesPerSecond / 1048576.0).ToString(bytesPerSecond < 10 * 1048576 ? "0.0" : "0", System.Globalization.CultureInfo.InvariantCulture) + "M",
+    };
+}
+
 public static class Hotkeys
 {
     /// <summary>Hotkey digit 1..9 to a zero-based button index, or null when there is no such button.</summary>

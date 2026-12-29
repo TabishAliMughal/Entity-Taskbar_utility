@@ -111,7 +111,7 @@ public sealed class FeatureRow : Border
             }
             case ValueKind.Int:
             {
-                var s = new Slider { Minimum = d.Min, Maximum = d.Max, Value = Math.Clamp(v, d.Min, d.Max), Width = 150, IsSnapToTickEnabled = true, TickFrequency = 1 };
+                var s = new Slider { Minimum = d.Min, Maximum = d.Max, Value = Math.Clamp(v, d.Min, d.Max), Width = 150, IsSnapToTickEnabled = true, TickFrequency = 1, AutoToolTipPlacement = System.Windows.Controls.Primitives.AutoToolTipPlacement.TopLeft };
                 System.Windows.Automation.AutomationProperties.SetName(s, d.Title);
                 return s;
             }

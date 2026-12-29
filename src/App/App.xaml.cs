@@ -73,6 +73,8 @@ public partial class App : Application
         p.Features["bar.thickness"] = new() { Managed = true, Value = 72 };
         foreach (var id in new[] { "bar.thumbnails", "bar.pinned", "bar.hotkeys", "bar.iconAnim" }) p.Features[id] = new() { Managed = true, Value = 1 };
         p.Features["bar.dblClick"] = new() { Managed = true, Value = 1 };
+        foreach (var id in new[] { "bar.divider", "bar.search", "bar.taskManager", "bar.downloads", "bar.recycle", "bar.seconds", "bar.battery", "bar.network", "bar.quickSettings", "bar.notifications", "bar.attention", "bar.allWindows" })
+            p.Features[id] = new() { Managed = true, Value = 1 };
         p.Pinned.Add(Path.Combine(Environment.SystemDirectory, "notepad.exe"));
         s.NativePositionSupported = true;
     }
@@ -84,7 +86,11 @@ public partial class App : Application
         {
             probe.Stop();
             var lines = _coord!.Bars.SelectMany(b => b.SelfTest()).ToList();
-            File.WriteAllLines(Path.Combine(Paths.Data, "smoke-report.txt"), lines);
+            var report = Path.Combine(Paths.Data, "smoke-report.txt");
+            File.WriteAllLines(report, lines);
+            // Later, because a second menu cannot open in the same pass that closed the first.
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,
+                () => File.AppendAllLines(report, _coord!.Bars.Select(b => b.PickerTest()).ToList()));
         };
         probe.Start();
         var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(e.Contains("--smoke-ui") ? 14 : 7) };

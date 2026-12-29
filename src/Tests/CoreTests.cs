@@ -463,3 +463,84 @@ public class LookTests
         Assert.False(Look.IsLight(0x171F35));
     }
 }
+
+public class GroupingTests
+{
+    static List<BarSlot> Run(bool combine, params (long Id, string? Exe)[] w) =>
+        Grouping.Combine(w.Select(x => new LayoutEntry(null, x.Id)).ToList(), id => Grouping.KeyFor(w.First(x => x.Id == id).Exe), combine);
+
+    [Fact]
+    public void SameApp_CombinesAtTheFirstPlace()
+    {
+        var s = Run(true, (1, @"C:\a.exe"), (2, @"C:\b.exe"), (3, @"C:\A.EXE"));
+        Assert.Equal(2, s.Count);
+        Assert.Equal([1, 3], s[0].Windows);
+        Assert.Equal([2], s[1].Windows);
+    }
+
+    [Fact]
+    public void Off_OrUnknownApp_OrStoreHost_StaySeparate()
+    {
+        Assert.Equal(2, Run(false, (1, "a.exe"), (2, "a.exe")).Count);
+        Assert.Equal(2, Run(true, (1, null), (2, null)).Count);
+        Assert.Equal(2, Run(true, (1, @"C:\W\ApplicationFrameHost.exe"), (2, @"C:\W\ApplicationFrameHost.exe")).Count);
+    }
+
+    [Fact]
+    public void PinnedApp_KeepsItsPinAndLaunchersStay()
+    {
+        var entries = PinnedLayout.Merge(["p.exe", "q.exe"], [new(1, "p.exe"), new(2, "p.exe")]);
+        var s = Grouping.Combine(entries, _ => "p.exe", true);
+        Assert.Equal(2, s.Count);
+        Assert.Equal(("p.exe", 2), (s[0].PinnedPath, s[0].Windows.Count));
+        Assert.Empty(s[1].Windows);
+    }
+
+    [Theory]
+    [InlineData(null, 5)]
+    [InlineData(5L, 6)]
+    [InlineData(7L, 5)]
+    public void KeyboardActivation_CyclesTheWindows(long? active, long expected) => Assert.Equal(expected, Grouping.Next([5, 6, 7], active));
+
+    [Fact]
+    public void GroupingIsOnByDefault_AndSoIsReservingSpace()
+    {
+        var c = BarConfig.From(null);
+        Assert.True(c.Group); Assert.True(c.Reserve); Assert.Equal((1, 100, 100), (c.Magnify, c.AnimSpeed, c.PreviewSize));
+    }
+
+    [Fact]
+    public void EveryCustomBarOption_ChangesTheConfigItRebuildsFrom()
+    {
+        var plain = BarConfig.From(new MonitorProfile()).ToString();
+        // These only act together with, or are read outside, the bar config.
+        string[] skip = ["bar.enabled", "bar.smallIcons"];
+        foreach (var f in FeatureTable.All.Where(f => f.Mechanism == Mechanism.CustomBar && !skip.Contains(f.Id)))
+        {
+            var p = new MonitorProfile();
+            var other = f.Kind switch { ValueKind.Bool => 1 - f.WindowsDefault, ValueKind.Enum => f.Choices!.First(c => c.Value != f.WindowsDefault).Value, ValueKind.Int => f.WindowsDefault == f.Max ? f.Min : f.Max, _ => f.WindowsDefault ^ 0x10 };
+            p.Features[f.Id] = new() { Managed = true, Value = other };
+            Assert.True(BarConfig.From(p).ToString() != plain, f.Id);
+        }
+    }
+
+    [Fact]
+    public void HideDelay_WaitsEachWay_AndResetsWhenTheWishGoesAway()
+    {
+        var d = new HideDelayer();
+        Assert.False(d.Next(false, true, 0, 100, 500));
+        Assert.False(d.Next(false, false, 400, 100, 500));
+        Assert.False(d.Next(false, true, 450, 100, 500));
+        Assert.True(d.Next(false, true, 950, 100, 500));
+        Assert.True(d.Next(true, false, 1000, 100, 500));
+        Assert.False(d.Next(true, false, 1100, 100, 500));
+        Assert.True(new HideDelayer().Next(false, true, 0, 0, 0));
+    }
+
+    [Theory]
+    [InlineData(10, "0K")]
+    [InlineData(300 * 1024, "300K")]
+    [InlineData(1536 * 1024, "1.5M")]
+    [InlineData(20 * 1048576, "20M")]
+    public void NetworkSpeed_IsShort(long bytes, string text) => Assert.Equal(text, NetSpeed.Format(bytes));
+}
