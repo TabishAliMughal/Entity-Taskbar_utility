@@ -115,7 +115,15 @@ public sealed class WindowTracker : IDisposable
         Native.SetForegroundWindow(w.Hwnd);
     }
 
-    public static void Close(TrackedWindow w) => Native.PostMessage(w.Hwnd, Native.WM_CLOSE, 0, 0);
+    /// <summary>Asks the window to close, so it can prompt to save; if it stays, it is brought forward to be seen.</summary>
+    public static async void Close(TrackedWindow w)
+    {
+        Native.PostMessage(w.Hwnd, Native.WM_CLOSE, 0, 0);
+        await Task.Delay(800);
+        if (!Native.IsWindowVisible(w.Hwnd)) return;
+        if (Native.IsIconic(w.Hwnd)) Native.ShowWindowAsync(w.Hwnd, 9);
+        Native.SetForegroundWindow(w.Hwnd);
+    }
 
     public void Dispose()
     {

@@ -76,7 +76,8 @@ public static class Magnifier
 {
     /// <summary>
     /// Scale and shift of each icon for a pointer at <paramref name="pointer"/> along the bar. Positions are the resting ones,
-    /// so the result cannot chase itself. Neighbours move apart by what the icons grew, spread evenly to both sides.
+    /// so the result cannot chase itself. Neighbours move apart by what the icons grew, and the spot under the pointer
+    /// stays under it, or the hovered icon would slide away and could not be clicked.
     /// </summary>
     public static (double Scale, double Shift)[] Apply(IReadOnlyList<(double Start, double Length)> items, double pointer, double max, double reach)
     {
@@ -86,7 +87,7 @@ public static class Magnifier
             return d >= 1 ? 1.0 : 1 + (max - 1) * (1 + Math.Cos(Math.PI * d)) / 2;
         }).ToArray();
         var grown = items.Select((x, n) => x.Length * (scales[n] - 1)).ToArray();
-        var before = -grown.Sum() / 2;
+        var before = -items.Select((x, n) => grown[n] * Math.Clamp((pointer - x.Start) / x.Length, 0, 1)).Sum();
         var result = new (double, double)[items.Count];
         for (var n = 0; n < items.Count; n++)
         {

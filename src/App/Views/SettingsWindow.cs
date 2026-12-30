@@ -85,9 +85,9 @@ public sealed class SettingsWindow : Window
         switch (idx)
         {
             case 0: General(); break;
-            case 1: Groups(null, FeatureTable.GBehaviour, FeatureTable.GTaskbarItems, FeatureTable.GColour); break;
+            case 1: AllScreens(); break;
             case 2: Tray(); break;
-            case 3: Groups(null, FeatureTable.GStart); break;
+            case 3: Groups(FeatureTable.GStart); break;
             default:
                 var i = idx - 4;
                 if (i < _monitors.Count) MonitorPage(_monitors[i].Id, _monitors[i].Name);
@@ -111,30 +111,53 @@ public sealed class SettingsWindow : Window
         _page.Children.Add(p);
     }
 
-    void Groups(MonitorProfile? profile, params string[] groups)
+    static readonly string[] BarGroups = [FeatureTable.GCustom, FeatureTable.GApps, FeatureTable.GStatus, FeatureTable.GMotion];
+
+    void AllScreens()
+    {
+        _page.Children.Add(new TextBlock { Text = "Everything here applies to the taskbar on every screen. To make one screen different, change it on that screen's page.", TextWrapping = TextWrapping.Wrap });
+        var all = new Button { Content = "Apply to all screens (remove every screen's own values)", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(8, 2, 8, 2) };
+        all.Click += (_, _) =>
+        {
+            foreach (var p in _c.Settings.Monitors.Values)
+                foreach (var id in p.Features.Keys.Where(k => k.StartsWith("bar.", StringComparison.Ordinal) && k != "bar.enabled").ToList()) p.Features.Remove(id);
+            Changed(); Render();
+        };
+        _page.Children.Add(all);
+        Groups(FeatureTable.GBehaviour, FeatureTable.GTaskbarItems, FeatureTable.GColour);
+        foreach (var g in BarGroups)
+        {
+            var feats = FeatureTable.All.Where(f => f.Group == g && f.Id != "bar.enabled" && Match(f)).ToList();
+            if (feats.Count == 0) continue;
+            Header(g, () => { foreach (var f in feats) _c.Settings.Bar.Remove(f.Id); });
+            foreach (var f in feats) _page.Children.Add(new FeatureRow(f, new SharedSource(_c.Settings, f, Changed), Render));
+        }
+    }
+
+    void Groups(params string[] groups)
     {
         foreach (var g in groups)
         {
             var feats = FeatureTable.All.Where(f => f.Group == g && f.Mechanism == Mechanism.Registry && Match(f)).ToList();
             if (feats.Count == 0) continue;
             Header(g, () => _c.Engine.RestoreGroup(g));
-            foreach (var f in feats) _page.Children.Add(new FeatureRow(f, new GlobalSource(_c.Engine, _c.Settings, f, Changed)));
+            foreach (var f in feats) _page.Children.Add(new FeatureRow(f, new GlobalSource(_c.Engine, _c.Settings, f, Changed), Render));
         }
     }
 
     void MonitorPage(string id, string name)
     {
         var profile = _c.Settings.Profile(id);
-        _page.Children.Add(new TextBlock { Text = "Native taskbars share one position and alignment on every monitor. To give this monitor its own edge, alignment, size or colour, switch on the custom bar below.", TextWrapping = TextWrapping.Wrap });
+        _page.Children.Add(new TextBlock { Text = "Native taskbars share one position and alignment on every monitor. Values here are for this screen only; \"Use global\" goes back to the ones for all screens.", TextWrapping = TextWrapping.Wrap });
         var ident = new Button { Content = "Identify this monitor", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(8, 2, 8, 2) };
         ident.Click += (_, _) => Identify(id);
         _page.Children.Add(ident);
-        foreach (var g in new[] { FeatureTable.GTint, FeatureTable.GCustom, FeatureTable.GApps, FeatureTable.GStatus, FeatureTable.GMotion })
+        foreach (var g in BarGroups.Prepend(FeatureTable.GTint))
         {
             var feats = FeatureTable.All.Where(f => f.Group == g && Match(f)).ToList();
             if (feats.Count == 0) continue;
             Header(g, () => { foreach (var f in feats) profile.Features.Remove(f.Id); });
-            foreach (var f in feats) _page.Children.Add(new FeatureRow(f, new MonitorSource(profile, f, () => { Changed(); if (f.Mechanism == Mechanism.NativeTint) { NativeTint.Clear(); NativeTint.Apply(_c.Monitors, _c.Settings); } })));
+            foreach (var f in feats) _page.Children.Add(new FeatureRow(f, new MonitorSource(_c.Settings, profile, f, () => { Changed(); if (f.Mechanism == Mechanism.NativeTint) { NativeTint.Clear(); NativeTint.Apply(_c.Monitors, _c.Settings); } }), Render));
         }
         if (string.IsNullOrWhiteSpace(_search.Text) || "pinned launchers".Contains(_search.Text, StringComparison.OrdinalIgnoreCase)) PinnedEditor(profile);
     }
@@ -179,7 +202,7 @@ public sealed class SettingsWindow : Window
     {
         Header("System tray icons", () => TrayIcons.RestoreAll(_c.Settings, false));
         var clock = FeatureTable.All.Where(f => f.Group == FeatureTable.GTray && Match(f)).ToList();
-        foreach (var f in clock) _page.Children.Add(new FeatureRow(f, new GlobalSource(_c.Engine, _c.Settings, f, Changed)));
+        foreach (var f in clock) _page.Children.Add(new FeatureRow(f, new GlobalSource(_c.Engine, _c.Settings, f, Changed), Render));
         foreach (var it in TrayIcons.List().Where(i => string.IsNullOrWhiteSpace(_search.Text) || i.Name.Contains(_search.Text, StringComparison.OrdinalIgnoreCase)))
         {
             var cb = new CheckBox { Content = $"Show {it.Name} in the taskbar tray", IsChecked = it.Promoted, Margin = new Thickness(8, 4, 8, 4) };
@@ -248,7 +271,7 @@ public sealed class SettingsWindow : Window
             var d = new OpenFileDialog { Filter = "JSON|*.json" };
             if (d.ShowDialog(this) != true) return;
             var imported = new SettingsStore(d.FileName).Load();
-            _c.Settings.Features = imported.Features; _c.Settings.Monitors = imported.Monitors;
+            _c.Settings.Features = imported.Features; _c.Settings.Monitors = imported.Monitors; _c.Settings.Bar = imported.Bar;
             _c.Settings.CustomEverywhere = imported.CustomEverywhere;
             _c.Settings.AllWindows = imported.AllWindows; _c.Settings.PrimaryOnly = imported.PrimaryOnly;
             _c.Save(); _c.Engine.ApplyAllManaged(); _c.Apply();

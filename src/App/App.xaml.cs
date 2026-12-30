@@ -61,7 +61,7 @@ public partial class App : Application
 
     void FirstRun(AppSettings s)
     {
-        GlassDialog.Show(null, "Entity Taskbar changes Windows taskbar settings only for options you tick (Let Entity manage this). It remembers the value Windows had before, and every option has Reset. Exiting the app puts your Windows settings back unless you turn that off. Custom bars never touch other apps.", "Welcome");
+        GlassDialog.Show(null, "Entity Taskbar changes a Windows taskbar setting only when you change it here. It remembers the value Windows had before, and every option has Reset. Exiting the app puts your Windows settings back unless you turn that off. Custom bars never touch other apps.", "Welcome");
         s.FirstRunDone = true; _coord!.Save();
     }
 

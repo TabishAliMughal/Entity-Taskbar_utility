@@ -506,7 +506,7 @@ public class GroupingTests
     public void GroupingIsOnByDefault_AndSoIsReservingSpace()
     {
         var c = BarConfig.From(null);
-        Assert.True(c.Group); Assert.True(c.Reserve); Assert.Equal((1, 100, 100), (c.Magnify, c.AnimSpeed, c.PreviewSize));
+        Assert.True(c.Group); Assert.True(c.Reserve); Assert.Equal((160, 100, 100), (c.Follow, c.AnimSpeed, c.PreviewSize));
     }
 
     [Fact]
@@ -588,6 +588,18 @@ public class MagnifierTests
         }
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(100)]
+    [InlineData(190)]
+    public void SpotUnderPointer_DoesNotMove(double p)
+    {
+        var r = Magnifier.Apply(Row, p, 2, 100);
+        var i = (int)(p / 40);
+        var centre = 40 * i + 20;
+        Assert.Equal(p, centre + r[i].Shift + (p - centre) * r[i].Scale, 6);
+    }
+
     [Fact]
     public void FarPointer_ChangesNothing() => Assert.All(Magnifier.Apply(Row, 900, 2, 100), x => Assert.Equal((1.0, 0.0), x));
 
@@ -633,4 +645,34 @@ public class RenameTests
 
     [Fact]
     public void NothingToCarry_IsFine() => Rename.CarryOver(Path.Combine(Dir(), "missing"), Dir());
+}
+
+public class AllScreensTests
+{
+    static FeatureState On(int v) => new() { Managed = true, Value = v };
+
+    [Fact]
+    public void ScreenBeatsAllScreens_BeatsWindowsSetting_BeatsDefault()
+    {
+        var app = new AppSettings(); var p = new MonitorProfile();
+        Assert.Equal(Edge.Bottom, BarConfig.From(p, app: app).Edge);
+        app.Features["position"] = On(0); Assert.Equal(Edge.Left, BarConfig.From(p, app: app).Edge);
+        app.Bar["bar.edge"] = On(1); Assert.Equal(Edge.Top, BarConfig.From(p, app: app).Edge);
+        p.Features["bar.edge"] = On(2); Assert.Equal(Edge.Right, BarConfig.From(p, app: app).Edge);
+        app.Features["combine-main"] = On(2); Assert.False(BarConfig.From(p, app: app).Group);
+    }
+
+    [Fact]
+    public void V1ScreenChoices_BecomeAllScreens_AndOnlyDifferencesStay()
+    {
+        var old = new AppSettings { Version = 1 };
+        var a = old.Profile("a"); a.Features["bar.enabled"] = On(1); a.Features["bar.theme"] = On(1); a.Features["bar.islands"] = On(1);
+        var b = old.Profile("b"); b.Features["bar.theme"] = On(1); b.Features["bar.islands"] = On(0);
+        var path = Path.Combine(Directory.CreateTempSubdirectory("evt").FullName, "settings.json");
+        new SettingsStore(path).Save(old);
+        var s = new SettingsStore(path).Load();
+        Assert.Equal((1, 1), (s.Bar["bar.theme"].Value, s.Bar["bar.islands"].Value));
+        Assert.Equal(["bar.enabled"], s.Profile("a").Features.Keys);
+        Assert.Equal(["bar.islands"], s.Profile("b").Features.Keys);
+    }
 }

@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -26,7 +25,10 @@ public sealed class ThumbnailPopup : Window
     readonly DispatcherTimer _peekTimer = new();
     Window? _peek;
     nint _peekThumb;
-    RECT _anchor, _bounds;
+    RECT _anchor, _bounds, _previous;
+    IReadOnlyList<TrackedWindow> _windows = [];
+    Action _refresh = () => { };
+    Edge _edge;
     TrackedWindow? _peekTarget;
     int _outside;
 
@@ -59,6 +61,8 @@ public sealed class ThumbnailPopup : Window
     public bool ShowFor(IReadOnlyList<TrackedWindow> windows, Edge edge, RECT button, RECT monitor, BarConfig cfg)
     {
         Hide2();
+        _windows = windows; _edge = edge; _previous = default;
+        _refresh = () => ShowFor(_windows, _edge, button, monitor, cfg);
         var dest = new WindowInteropHelper(this).EnsureHandle();
         var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
         int Px(double v) => (int)Math.Round(v * scale);
@@ -84,7 +88,7 @@ public sealed class ThumbnailPopup : Window
             var (w, thumb, _) = found[i];
             var (tw, th) = sizes[i];
             int cw = Math.Max(tw, Px(120)) + Px(2 * Pad), ch = th + Px(Head + 2 * Pad);
-            var card = Card(w, cfg);
+            var card = Card(w, cfg, new RECT { Left = x + (cw - tw) / 2, Top = y + Px(Head + Pad), Right = x + (cw + tw) / 2, Bottom = y + Px(Head + Pad) + th });
             card.Width = cw / scale; card.Height = ch / scale;
             Canvas.SetLeft(card, x / scale); Canvas.SetTop(card, y / scale);
             _cards.Children.Add(card);
@@ -104,16 +108,33 @@ public sealed class ThumbnailPopup : Window
         return true;
     }
 
-    Border Card(TrackedWindow w, BarConfig cfg)
+    /// <summary>Drops the previews of windows that have gone.</summary>
+    public void Sync(IReadOnlyCollection<TrackedWindow> live)
     {
-        var card = new Border
-        {
-            Background = Brushes.Transparent, CornerRadius = new CornerRadius(8),
-            Child = new TextBlock { Text = w.Title, FontSize = 12, Margin = new Thickness(Pad, 6, Pad, 0), VerticalAlignment = VerticalAlignment.Top, TextTrimming = TextTrimming.CharacterEllipsis },
-        };
+        if (!IsOpen) return;
+        var left = _windows.Where(live.Contains).ToList();
+        if (left.Count == _windows.Count) return;
+        if (left.Count == 0) { Hide2(); return; }
+        var old = _bounds;
+        _windows = left;
+        _refresh();
+        // The pointer may still be where the closed card was.
+        _previous = old;
+    }
+
+    Border Card(TrackedWindow w, BarConfig cfg, RECT picture)
+    {
+        var close = CloseButton(w.Title, () => WindowTracker.Close(w));
+        close.Opacity = 0;
+        var head = new DockPanel { Height = 22, Margin = new Thickness(Pad, 3, 4, 0), VerticalAlignment = VerticalAlignment.Top };
+        DockPanel.SetDock(close, Dock.Right);
+        head.Children.Add(close);
+        head.Children.Add(new TextBlock { Text = w.Title, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+        var card = new Border { Background = Brushes.Transparent, CornerRadius = new CornerRadius(8), Child = head };
         AutomationProperties.SetName(card, $"Preview of {w.Title}");
         card.MouseEnter += (_, _) =>
         {
+            close.Opacity = 1;
             card.Background = new SolidColorBrush(Color.FromArgb(0x30, 0x80, 0x80, 0x80));
             if (!cfg.Peek) return;
             _peekTarget = w;
@@ -121,39 +142,44 @@ public sealed class ThumbnailPopup : Window
             _peekTimer.Interval = TimeSpan.FromMilliseconds(_peekThumb != 0 ? 1 : Math.Max(1, cfg.PeekDelay));
             _peekTimer.Stop(); _peekTimer.Start();
         };
-        card.MouseLeave += (_, _) => { card.Background = Brushes.Transparent; _peekTimer.Stop(); EndPeek(); };
+        card.MouseLeave += (_, _) => { close.Opacity = 0; card.Background = Brushes.Transparent; _peekTimer.Stop(); EndPeek(); };
         card.MouseLeftButtonUp += (_, _) =>
         {
+            // From the preview's own picture, which is where the eye is.
+            var from = new RECT { Left = _bounds.Left + picture.Left, Top = _bounds.Top + picture.Top, Right = _bounds.Left + picture.Right, Bottom = _bounds.Top + picture.Bottom };
             Hide2();
-            if (!w.Active || w.Minimized) WindowTracker.Activate(w);
+            if (!w.Active || w.Minimized) OpenAnimation.Activate(w, from);
         };
-        card.MouseDown += (_, e) => { if (e.ChangedButton == MouseButton.Middle && cfg.MiddleClose) { Hide2(); WindowTracker.Close(w); } };
+        card.MouseDown += (_, e) => { if (e.ChangedButton == MouseButton.Middle) WindowTracker.Close(w); };
         return card;
+    }
+
+    public static Button CloseButton(string title, Action close)
+    {
+        var b = new Button { Content = Glass.Symbol("\uE8BB", 9), Width = 22, Height = 22, Padding = new Thickness(0), Focusable = false, ToolTip = "Close" };
+        AutomationProperties.SetName(b, $"Close {title}");
+        b.Click += (_, e) => { e.Handled = true; close(); };
+        // Or the card or menu item underneath would take the release as a click on itself.
+        b.MouseLeftButtonUp += (_, e) => e.Handled = true;
+        return b;
     }
 
     /// <summary>Draws the window full size at the place it has (or would return to) on its monitor.</summary>
     public bool Peek(TrackedWindow w)
     {
         EndPeek();
+        if (!OpenAnimation.RestoredRect(w.Hwnd, out var at)) return false;
         var monitor = Native.MonitorOf(Native.MonitorFromWindow(w.Hwnd, 2));
-        var placement = new Native.WINDOWPLACEMENT { length = Marshal.SizeOf<Native.WINDOWPLACEMENT>() };
-        RECT at;
-        if (!Native.IsIconic(w.Hwnd)) Native.GetWindowRect(w.Hwnd, out at);
-        else if (!Native.GetWindowPlacement(w.Hwnd, ref placement)) return false;
-        else if ((placement.flags & 2 /*WPF_RESTORETOMAXIMIZED*/) != 0) at = monitor.work;
-        else
-        {
-            // The saved rectangle is in work-area coordinates.
-            at = placement.normal;
-            var (dx, dy) = (monitor.work.Left - monitor.bounds.Left, monitor.work.Top - monitor.bounds.Top);
-            at.Left += dx; at.Right += dx; at.Top += dy; at.Bottom += dy;
-        }
         _peek ??= PeekWindow();
         var dest = new WindowInteropHelper(_peek).Handle;
-        var b = monitor.bounds;
-        Native.SetWindowPos(dest, new WindowInteropHelper(this).Handle, b.Left, b.Top, b.Width, b.Height, 0x10 | 0x40);
+        // A window covering the whole screen counts as full screen, and the bar would hide from it.
+        var area = monitor.work;
+        if (area.Height >= monitor.bounds.Height) area.Bottom -= 1;
+        // Above every ordinary window, below the bar and the previews: onto the topmost layer and straight off it.
+        Native.SetWindowPos(dest, -1, area.Left, area.Top, area.Width, area.Height, 0x10 | 0x40);
+        Native.SetWindowPos(dest, -2, 0, 0, 0, 0, 0x13);
         if (NativeEx.DwmRegisterThumbnail(dest, w.Hwnd, out _peekThumb) != 0) { _peekThumb = 0; EndPeek(); return false; }
-        var props = new NativeEx.DWM_THUMBNAIL_PROPERTIES { dwFlags = 0x1 | 0x4 | 0x8, rcDestination = new RECT { Left = at.Left - b.Left, Top = at.Top - b.Top, Right = at.Right - b.Left, Bottom = at.Bottom - b.Top }, opacity = 255, fVisible = 1 };
+        var props = new NativeEx.DWM_THUMBNAIL_PROPERTIES { dwFlags = 0x1 | 0x4 | 0x8, rcDestination = new RECT { Left = at.Left - area.Left, Top = at.Top - area.Top, Right = at.Right - area.Left, Bottom = at.Bottom - area.Top }, opacity = 255, fVisible = 1 };
         NativeEx.DwmUpdateThumbnailProperties(_peekThumb, ref props);
         return true;
     }
@@ -182,7 +208,8 @@ public sealed class ThumbnailPopup : Window
     void Watch()
     {
         var p = System.Windows.Forms.Control.MousePosition;
-        var inside = In(_anchor) || In(_bounds) || In(new RECT { Left = Math.Min(_anchor.Left, _bounds.Right), Top = Math.Min(_anchor.Top, _bounds.Bottom), Right = Math.Max(_anchor.Right, _bounds.Left), Bottom = Math.Max(_anchor.Bottom, _bounds.Top) });
+        var inside = In(_anchor) || In(_bounds) || In(_previous) || In(new RECT { Left = Math.Min(_anchor.Left, _bounds.Right), Top = Math.Min(_anchor.Top, _bounds.Bottom), Right = Math.Max(_anchor.Right, _bounds.Left), Bottom = Math.Max(_anchor.Bottom, _bounds.Top) });
+        if (In(_bounds)) _previous = default;
         _outside = inside ? 0 : _outside + 1;
         if (_outside >= 3) Hide2();
         bool In(RECT r) => p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom;

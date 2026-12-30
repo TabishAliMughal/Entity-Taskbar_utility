@@ -80,7 +80,7 @@ public sealed class Coordinator : IDisposable
         Settings.Monitors.TryGetValue(m.Id, out var p);
         var wantsCustom = p is not null && p.Features.TryGetValue("bar.enabled", out var s) && s is { Managed: true, Value: 1 };
         var nativeEdge = (Edge)Engine.Effective(FeatureTable.Get("position"));
-        var edge = wantsCustom ? BarConfig.From(p).Edge : nativeEdge;
+        var edge = wantsCustom || Settings.CustomEverywhere ? BarConfig.From(p, app: Settings).Edge : nativeEdge;
         return new(m.Id, m.Primary, edge, wantsCustom);
     }
 
@@ -93,7 +93,7 @@ public sealed class Coordinator : IDisposable
         if (Monitors.Count == 0) return;
         foreach (var m in Monitors) Settings.Profile(m.Id).Name = m.Name;
         CurrentPlan = SmokeMonitor is not null
-            ? new Plan(Edge.Bottom, false, [new MonitorPlan(SmokeMonitor, BarKind.Custom, Edge.Top, false)])
+            ? new Plan(Edge.Bottom, false, [new MonitorPlan(SmokeMonitor, BarKind.Custom, int.TryParse(Environment.GetEnvironmentVariable("EVT_SMOKE_EDGE"), out var e) ? (Edge)e : Edge.Top, false)])
             : Planner.Build(Monitors.Select(Wish).ToList(), NativeSupported, Settings.CustomEverywhere, Settings.PrimaryOnly);
 
         var customNeeded = CurrentPlan.Monitors.Any(p => p.Kind == BarKind.Custom && !Monitors.First(m => m.Id == p.Id).Primary);
@@ -111,7 +111,7 @@ public sealed class Coordinator : IDisposable
         {
             var m = Monitors.First(x => x.Id == p.Id);
             Settings.Monitors.TryGetValue(m.Id, out var prof);
-            var cfg = BarConfig.From(prof, p.Edge);
+            var cfg = BarConfig.From(prof, p.Edge, Settings);
             // With one taskbar only, windows on other displays would otherwise be on none.
             wanted[m.Id] = (m, Settings.AllWindows || Settings.PrimaryOnly ? cfg with { AllWindows = true } : cfg);
         }
@@ -249,6 +249,7 @@ public sealed class Coordinator : IDisposable
         Engine.RestoreAll(windowsDefaults);
         TrayIcons.RestoreAll(Settings, windowsDefaults);
         foreach (var p in Settings.Monitors.Values) p.Features.Clear();
+        Settings.Bar.Clear();
         Settings.CustomEverywhere = Settings.AllWindows = Settings.PrimaryOnly = false;
         Save(); Apply();
     }

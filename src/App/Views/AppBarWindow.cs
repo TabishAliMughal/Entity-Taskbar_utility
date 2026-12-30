@@ -212,8 +212,11 @@ public sealed class AppBarWindow : Window
     void Dress(Border panel)
     {
         if (_look.HighContrast) return;
-        var content = panel.Child;
+        var child = panel.Child;
         panel.Child = null;
+        // The padding moves inwards, or the layers would draw a second, smaller shape inside it.
+        var content = new Border { Child = child, Padding = panel.Padding };
+        panel.Padding = new Thickness(0);
         var layers = new Grid();
         var surfaces = new List<Border> { panel };
         foreach (var brush in new[] { _theme.Depth, _theme.Sheen })
@@ -228,8 +231,9 @@ public sealed class AppBarWindow : Window
         if (_theme.Pill)
             panel.SizeChanged += (_, e) =>
             {
-                var radius = new CornerRadius(Math.Min(e.NewSize.Width, e.NewSize.Height) / 2);
-                foreach (var s in surfaces) s.CornerRadius = radius;
+                var radius = Math.Min(e.NewSize.Width, e.NewSize.Height) / 2;
+                // The layers sit inside the rim, so their curve is that much tighter.
+                foreach (var s in surfaces) s.CornerRadius = new CornerRadius(s == panel ? radius : Math.Max(0, radius - panel.BorderThickness.Left));
             };
     }
 
@@ -460,7 +464,7 @@ public sealed class AppBarWindow : Window
     {
         var gap = _cfg.Spacing / 2.0;
         var b = new Button { Content = content, Width = width ?? Cell, Height = Cell, Focusable = false, Margin = _cfg.Vertical ? new Thickness(0, gap, 0, gap) : new Thickness(gap, 0, gap, 0) };
-        Glass.BarButton(b, _fg, _cfg.Follow > 0 ? 1 : _cfg.Magnify switch { 0 => 1, 2 => 1.3, _ => 1.15 }, Speed);
+        Glass.BarButton(b, _fg, 1, Speed);
         AutomationProperties.SetName(b, name);
         return b;
     }
@@ -539,6 +543,7 @@ public sealed class AppBarWindow : Window
             var windows = s.Windows.Select(id => mine.First(x => x.Hwnd == (nint)id)).ToList();
             _buttons.Children.Add(new Grid { Children = { windows.Count > 0 ? MakeButton(windows) : MakeLauncher(s.PinnedPath!) } });
         }
+        _pop.Sync(_tracker.Windows);
         _seen.Clear(); foreach (var w in mine) _seen.Add(w.Hwnd);
         if (_pointer is not null) { _buttons.UpdateLayout(); Magnify(false); }
         if (_appIsland is not null) _appIsland.Visibility = _buttons.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -562,7 +567,12 @@ public sealed class AppBarWindow : Window
         var name = Path.GetFileNameWithoutExtension(path);
         var b = Tile(Art(PinIcon(path), null, 0, null), $"Launch {name}");
         b.ToolTip = $"Launch {name}";
-        b.Click += (_, _) => Launch(path);
+        b.Click += (_, _) =>
+        {
+            OpenAnimation.Launch(PinIcon(path), OpenAnimation.ScreenRect(b), _mon.Bounds);
+            if (_look.Motion) Bounce(b);
+            Launch(path);
+        };
         return b;
     }
 
@@ -599,13 +609,15 @@ public sealed class AppBarWindow : Window
         b.Click += (_, _) =>
         {
             _hoverTimer.Stop(); _pop.Hide2();
-            if (count > 1) Pick(windows); else WindowTracker.Activate(w);
+            if (count > 1) Pick(windows, OpenAnimation.ScreenRect(b));
+            else if (!w.Active || w.Minimized) OpenAnimation.Activate(w, OpenAnimation.ScreenRect(b));
+            else WindowTracker.Activate(w);
         };
         b.MouseDown += (_, e) => { if (e.ChangedButton == MouseButton.Middle && _cfg.MiddleClose) WindowTracker.Close(w); };
         var menu = NewMenu();
         if (count > 1)
         {
-            foreach (var x in windows) menu.Items.Add(WindowItem(x));
+            foreach (var x in windows) menu.Items.Add(WindowItem(x, menu, default));
             menu.Items.Add(new Separator());
             menu.Items.Add(Item($"Close all {count} windows", () => { foreach (var x in windows) WindowTracker.Close(x); }, "\uE8BB"));
         }
@@ -638,19 +650,36 @@ public sealed class AppBarWindow : Window
         Child = new TextBlock { Text = count.ToString(), FontSize = 9, Foreground = _look.HighContrast ? SystemColors.HighlightTextBrush : Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
     };
 
-    MenuItem WindowItem(TrackedWindow w)
+    MenuItem WindowItem(TrackedWindow w, ContextMenu menu, RECT from)
     {
         // A header given as text would read "_" as an access key.
-        var item = new MenuItem { Header = new TextBlock { Text = w.Title, MaxWidth = 320, TextTrimming = TextTrimming.CharacterEllipsis }, Icon = new Image { Source = w.Icon, Width = 16, Height = 16 }, IsChecked = w.Active };
+        var row = new DockPanel();
+        var item = new MenuItem { Header = row, Icon = new Image { Source = w.Icon, Width = 16, Height = 16 }, IsChecked = w.Active };
         System.Windows.Automation.AutomationProperties.SetName(item, w.Title);
-        item.Click += (_, _) => { if (!w.Active || w.Minimized) WindowTracker.Activate(w); };
+        void CloseOne()
+        {
+            WindowTracker.Close(w);
+            menu.Items.Remove(item);
+            if (!menu.Items.OfType<MenuItem>().Any()) menu.IsOpen = false;
+        }
+        var close = ThumbnailPopup.CloseButton(w.Title, CloseOne);
+        close.Margin = new Thickness(12, 0, 0, 0);
+        DockPanel.SetDock(close, Dock.Right);
+        row.Children.Add(close);
+        row.Children.Add(new TextBlock { Text = w.Title, MaxWidth = 320, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        item.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Delete) { e.Handled = true; CloseOne(); } };
+        item.Click += (_, _) =>
+        {
+            if (w.Active && !w.Minimized) return;
+            if (from.Width > 0) OpenAnimation.Activate(w, from); else WindowTracker.Activate(w);
+        };
         return item;
     }
 
-    ContextMenu Pick(IReadOnlyList<TrackedWindow> windows)
+    ContextMenu Pick(IReadOnlyList<TrackedWindow> windows, RECT from)
     {
         var menu = NewMenu();
-        foreach (var w in windows) menu.Items.Add(WindowItem(w));
+        foreach (var w in windows) menu.Items.Add(WindowItem(w, menu, from));
         // At the pointer, not against the button: the bar replaces its buttons whenever a title changes.
         menu.Placement = PlacementMode.MousePoint;
         menu.IsOpen = true;
@@ -684,9 +713,7 @@ public sealed class AppBarWindow : Window
         _hoverTimer.Stop();
         var button = Buttons.FirstOrDefault(b => b.IsMouseOver && b.Tag is IReadOnlyList<TrackedWindow>);
         if (button is null) return;
-        var dpi = VisualTreeHelper.GetDpi(this);
-        var tl = button.PointToScreen(new Point(0, 0));
-        var r = new RECT { Left = (int)tl.X, Top = (int)tl.Y, Right = (int)(tl.X + button.ActualWidth * dpi.DpiScaleX), Bottom = (int)(tl.Y + button.ActualHeight * dpi.DpiScaleY) };
+        var r = OpenAnimation.ScreenRect(button);
         // Measured from the bar, so the preview floats clear of it.
         Native.GetWindowRect(_src!.Handle, out var bar);
         if (_cfg.Vertical) { r.Left = bar.Left; r.Right = bar.Right; } else { r.Top = bar.Top; r.Bottom = bar.Bottom; }
@@ -706,6 +733,17 @@ public sealed class AppBarWindow : Window
         // Never larger than the bar is thick, or the window would clip the icon.
         var max = Math.Max(1, Math.Min(_cfg.Follow / 100.0, (_cfg.Thickness - 4.0) / Math.Min(_cfg.IconSize, Cell)));
         var result = _pointer is { } p ? Magnifier.Apply(items, vertical ? p.Y : p.X, max, Cell * 2.5) : items.Select(_ => (Scale: 1.0, Shift: 0.0)).ToArray();
+        // The island stretches with its icons. Margin makes the room; the counter-move keeps the icons where they rest.
+        if (_appIsland is not null)
+        {
+            var total = items.Select((x, n) => x.Item2 * (result[n].Scale - 1)).Sum();
+            // How far the first icon reaches back past where it rests.
+            var near = Math.Max(0, items[0].Item2 * (result[0].Scale - 1) / 2 - result[0].Shift);
+            var centred = _cfg.Alignment != 0;
+            _buttons.Margin = vertical ? new Thickness(0, near, 0, Math.Max(0, total - near)) : new Thickness(near, 0, Math.Max(0, total - near), 0);
+            var back = centred ? total / 2 - near : -near;
+            _appIsland.RenderTransform = vertical ? new TranslateTransform(0, back) : new TranslateTransform(back, 0);
+        }
         for (var i = 0; i < hosts.Count; i++)
         {
             if (hosts[i].RenderTransform is not TransformGroup group)
@@ -779,7 +817,7 @@ public sealed class AppBarWindow : Window
         var group = Buttons.FirstOrDefault(b => System.Windows.Automation.AutomationProperties.GetName(b).EndsWith(" windows", StringComparison.Ordinal));
         if (group is null) return "picker=no combined button";
         var slot = _slots.First(s => s.Windows.Count > 1);
-        var picker = Pick(slot.Windows.Select(id => _tracker.Windows.First(x => x.Hwnd == (nint)id)).ToList());
+        var picker = Pick(slot.Windows.Select(id => _tracker.Windows.First(x => x.Hwnd == (nint)id)).ToList(), default);
         // Closed again shortly: an open menu would swallow the pointer for anything tried after it.
         var close = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         close.Tick += (_, _) => { close.Stop(); picker.IsOpen = false; };
@@ -894,7 +932,7 @@ public sealed class AppBarWindow : Window
 
     void CheckHover()
     {
-        if (_menus > 0 || _dragThickness is not null) return;
+        if (_menus > 0 || _dragThickness is not null || _pop.IsOpen) return;
         var p = System.Windows.Forms.Control.MousePosition;
         var inside = p.X >= _shown.Left && p.X < _shown.Right && p.Y >= _shown.Top && p.Y < _shown.Bottom;
         var want = !inside && (!_cfg.HideCovered || Covered());
